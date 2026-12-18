@@ -33,3 +33,14 @@ export async function getSettings() {
   settings.ribUrl = toStaticFileUrl(settings.ribPdf);
   return settings;
 }
+
+/** Caroline's dashboard saves her settings here: the existing row is updated, nothing else is touched. */
+export async function saveSettings(changes) {
+  const { items } = await wixData.query(SETTINGS).limit(1).find({ suppressAuth: true });
+  if (items[0]) {
+    await wixData.update(SETTINGS, { ...items[0], ...changes }, { suppressAuth: true });
+  } else {
+    await wixData.insert(SETTINGS, changes, { suppressAuth: true });
+  }
+  return getSettings();
+}

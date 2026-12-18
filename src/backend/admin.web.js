@@ -1,12 +1,21 @@
-// What Caroline's dashboard calls. Every method is restricted to the site owner (and admins), and
-// reads the restricted collections on the server: a visitor can never call these.
-import { Permissions, webMethod } from 'wix-web-module';
+// What Caroline's dashboard calls (public/adminPage.js, element public/custom-elements/lilika-admin.js).
+// Who may call these methods is decided in backend/adminAccess.js (open for tests, owner only at go-live).
+// The restricted collections are read on the server with suppressAuth, never from the browser.
+import { webMethod } from 'wix-web-module';
 import wixData from 'wix-data';
-import { formatDateRange, formatLongDate, formatMoney } from 'backend/format';
-import { METHOD_LABELS, OFFLINE_METHODS } from 'backend/paymentMethods';
+import { ADMIN_ACCESS } from 'backend/adminAccess';
+import { toCsv } from 'backend/csv';
+import { formatDateRange, formatLongDate, formatMoney, isFromToday, toDate } from 'backend/format';
+import { INSTRUCTION_KEYS, METHOD_LABELS, OFFLINE_METHODS } from 'backend/paymentMethods';
 import { cancelBookingByAdmin, recordPayment } from 'backend/payments';
+import { ACTIVE_STATUSES, getPlacesLeft, withLivePlaces } from 'backend/places';
+import { getSettings, saveSettings } from 'backend/settings';
 import { notifyWaitlists } from 'backend/waitlistNotify';
-import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, getRow } from 'backend/bookingData';
+import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, WAITLIST, getRow } from 'backend/bookingData';
+
+console.warn(
+  '[admin] the dashboard methods are open to anyone (test mode). Before publishing, switch backend/adminAccess.js to Permissions.SiteOwner.'
+);
 
 const STATUS_LABELS = {
   pending_payment: 'En attente de règlement',
@@ -15,15 +24,60 @@ const STATUS_LABELS = {
   cancelled: 'Annulée',
   expired: 'Expirée'
 };
+// A booking in one of these statuses can still receive a payment.
+const PAYABLE_STATUSES = ['pending_payment', 'deposit_paid', 'expired'];
+// The insurer is sent the people whose booking is confirmed by a payment.
+const INSURED_STATUSES = ['deposit_paid', 'paid'];
 
 const idOf = (value) => (value && typeof value === 'object' ? value._id : value);
+const round2 = (number) => Math.round(number * 100) / 100;
+const money = (amount) => formatMoney(Number(amount) || 0);
+const longDate = (value) => (value ? formatLongDate(value) : '');
+
+// 2027-03-07 or a Date -> "07/03/2027" (what a spreadsheet and a French reader expect).
+function shortDate(value) {
+  if (!value) {
+    return '';
+  }
+  const date = toDate(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}/${date.getUTCFullYear()}`;
+}
+
+/** Every row of a query, 1000 at a time. */
+async function fetchAll(makeQuery) {
+  const rows = [];
+  for (let skip = 0; ; skip += 1000) {
+    const { items } = await makeQuery().skip(skip).limit(1000).find({ suppressAuth: true });
+    rows.push(...items);
+    if (items.length < 1000) {
+      return rows;
+    }
+  }
+}
+
+// What the customer still has to pay to get to the next stage (the amount the form proposes).
+function amountToReceive(booking) {
+  if (booking.status === 'deposit_paid') {
+    return round2(Math.max(0, Number(booking.balanceDue) || 0));
+  }
+  if (booking.status === 'pending_payment' || booking.status === 'expired') {
+    return round2(Math.max(0, (Number(booking.dueNow) || 0) - (Number(booking.amountPaid) || 0)));
+  }
+  return 0;
+}
 
 function summary(booking, trip) {
+  const toReceive = amountToReceive(booking);
   return {
     _id: booking._id,
     reference: booking.reference,
     status: booking.status,
     statusLabel: STATUS_LABELS[booking.status] || booking.status,
+    canReceivePayment: PAYABLE_STATUSES.includes(booking.status),
     tripId: idOf(booking.trip),
     tripTitle: trip ? trip.title : '',
     tripDates: trip ? formatDateRange(trip.startDate, trip.endDate || trip.startDate) : '',
@@ -35,44 +89,59 @@ function summary(booking, trip) {
     paymentMethod: booking.paymentMethod,
     methodLabel: METHOD_LABELS[booking.paymentMethod] || booking.paymentMethod || '',
     total: Number(booking.total) || 0,
-    totalText: formatMoney(booking.total),
+    totalText: money(booking.total),
     dueNow: Number(booking.dueNow) || 0,
     amountPaid: Number(booking.amountPaid) || 0,
-    amountPaidText: formatMoney(booking.amountPaid || 0),
+    amountPaidText: money(booking.amountPaid),
     balanceDue: Number(booking.balanceDue) || 0,
-    balanceDueText: Number(booking.balanceDue) > 0 ? formatMoney(booking.balanceDue) : '',
-    balanceDueDateText: booking.balanceDueDate ? formatLongDate(booking.balanceDueDate) : '',
-    holdUntilText: booking.holdUntil ? formatLongDate(booking.holdUntil) : '',
+    balanceDueText: Number(booking.balanceDue) > 0 ? money(booking.balanceDue) : '',
+    balanceDueDateText: longDate(booking.balanceDueDate),
+    holdUntilText: longDate(booking.holdUntil),
+    amountToReceive: toReceive,
+    amountToReceiveText: toReceive > 0 ? money(toReceive) : '',
+    createdText: longDate(booking._createdDate),
     createdAt: booking._createdDate ? new Date(booking._createdDate).toISOString() : ''
   };
 }
 
+async function tripsById() {
+  const trips = await fetchAll(() => wixData.query(TRIPS));
+  return new Map(trips.map((trip) => [trip._id, trip]));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Bookings
+// ---------------------------------------------------------------------------------------------
+
 /** The bookings table: newest first, optionally filtered by status, trip or a search text. */
-export const adminListBookings = webMethod(Permissions.SiteOwner, async (filters = {}) => {
-  let query = wixData.query(BOOKINGS).descending('_createdDate').limit(1000);
-  if (filters.status) {
-    query = query.eq('status', String(filters.status));
-  }
-  if (filters.tripId) {
-    query = query.eq('trip', String(filters.tripId));
-  }
-  const [{ items }, trips] = await Promise.all([
-    query.find({ suppressAuth: true }),
-    wixData.query(TRIPS).limit(100).find({ suppressAuth: true })
+export const adminListBookings = webMethod(ADMIN_ACCESS, async (filters = {}) => {
+  const [bookings, trips] = await Promise.all([
+    fetchAll(() => {
+      let query = wixData.query(BOOKINGS).descending('_createdDate');
+      if (filters.status) {
+        query = query.eq('status', String(filters.status));
+      }
+      if (filters.tripId) {
+        query = query.eq('trip', String(filters.tripId));
+      }
+      return query;
+    }),
+    tripsById()
   ]);
-  const tripById = new Map(trips.items.map((trip) => [trip._id, trip]));
   const search = String(filters.search || '').trim().toLowerCase();
-  return items
+  return bookings
     .filter(
       (booking) =>
         !search ||
-        [booking.reference, booking.leadName, booking.leadEmail].some((text) => String(text || '').toLowerCase().includes(search))
+        [booking.reference, booking.leadName, booking.leadEmail, booking.leadPhone].some((text) =>
+          String(text || '').toLowerCase().includes(search)
+        )
     )
-    .map((booking) => summary(booking, tripById.get(idOf(booking.trip))));
+    .map((booking) => summary(booking, trips.get(idOf(booking.trip))));
 });
 
-/** One booking with its participants (all the details) and the payments recorded so far. */
-export const adminGetBooking = webMethod(Permissions.SiteOwner, async (bookingId) => {
+/** One booking with all its participants (every detail) and the payments recorded so far. */
+export const adminGetBooking = webMethod(ADMIN_ACCESS, async (bookingId) => {
   const booking = await getRow(BOOKINGS, bookingId);
   if (!booking) {
     throw new Error('Réservation introuvable.');
@@ -86,19 +155,43 @@ export const adminGetBooking = webMethod(Permissions.SiteOwner, async (bookingId
       .ascending('paidAt')
       .limit(100)
       .find({ suppressAuth: true })
+      // The collection does not exist until it is created in the CMS: show no payments, not an error.
       .catch(() => ({ items: [] }))
   ]);
   return {
-    booking: { ...summary(booking, trip), notes: booking.notes || '', insuranceName: booking.insuranceName || '', cancelReason: booking.cancelReason || '' },
-    participants: participants.items,
+    booking: {
+      ...summary(booking, trip),
+      notes: booking.notes || '',
+      insuranceName: booking.insuranceName || '',
+      insuranceAmountText: Number(booking.insuranceAmount) > 0 ? money(booking.insuranceAmount) : '',
+      tripTotalText: money(booking.tripTotal),
+      cancelReason: booking.cancelReason || '',
+      paymentModeLabel: booking.paymentMode === 'full' ? 'Paiement intégral' : 'Acompte puis solde',
+      termsAcceptedText: longDate(booking.cgvAcceptedAt)
+    },
+    participants: participants.items
+      .sort((a, b) => Number(Boolean(b.isLead)) - Number(Boolean(a.isLead)))
+      .map((person) => ({
+        _id: person._id,
+        isLead: Boolean(person.isLead),
+        firstName: person.firstName || '',
+        lastName: person.lastName || '',
+        email: person.email || '',
+        phone: person.phone || '',
+        birthDateText: shortDate(person.birthDate),
+        birthPlace: person.birthPlace || '',
+        address: [person.address, [person.postalCode, person.city].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+        emergencyName: person.emergencyName || '',
+        emergencyPhone: person.emergencyPhone || '',
+        notes: person.notes || ''
+      })),
     payments: payments.items.map((payment) => ({
       _id: payment._id,
       type: payment.type,
       method: payment.method,
       methodLabel: METHOD_LABELS[payment.method] || payment.method,
-      amount: payment.amount,
-      amountText: formatMoney(payment.amount),
-      paidAt: payment.paidAt ? new Date(payment.paidAt).toISOString() : '',
+      amountText: money(payment.amount),
+      paidText: longDate(payment.paidAt),
       note: payment.note || ''
     })),
     methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
@@ -106,14 +199,215 @@ export const adminGetBooking = webMethod(Permissions.SiteOwner, async (bookingId
 });
 
 /** "Règlement reçu": Caroline saw the money arrive. */
-export const adminRecordPayment = webMethod(Permissions.SiteOwner, async (request = {}) =>
+export const adminRecordPayment = webMethod(ADMIN_ACCESS, async (request = {}) =>
   recordPayment({ bookingId: request.bookingId, amount: request.amount, method: request.method, note: request.note })
 );
 
 /** Cancels a booking and gives its places back. */
-export const adminCancelBooking = webMethod(Permissions.SiteOwner, async (request = {}) => {
+export const adminCancelBooking = webMethod(ADMIN_ACCESS, async (request = {}) => {
   const result = await cancelBookingByAdmin({ bookingId: request.bookingId, reason: request.reason });
   // People waiting for this trip may now be told.
   await notifyWaitlists().catch((error) => console.error('[admin] waitlist notice failed', (error && error.message) || error));
   return result;
+});
+
+// ---------------------------------------------------------------------------------------------
+// Trips and waiting list
+// ---------------------------------------------------------------------------------------------
+
+/** Every trip with its places, how many bookings wait / paid a deposit / paid, and its waiting list. */
+export const adminListTrips = webMethod(ADMIN_ACCESS, async () => {
+  const [trips, bookings, waiting] = await Promise.all([
+    fetchAll(() => wixData.query(TRIPS).ascending('startDate')),
+    fetchAll(() => wixData.query(BOOKINGS).hasSome('status', ACTIVE_STATUSES)),
+    fetchAll(() => wixData.query(WAITLIST)).catch(() => [])
+  ]);
+  const counted = await withLivePlaces(trips);
+  const count = (tripId, status) => bookings.filter((b) => idOf(b.trip) === tripId && b.status === status).length;
+  return counted.map((trip) => {
+    const waitingRows = waiting.filter((row) => idOf(row.trip) === trip._id);
+    return {
+      _id: trip._id,
+      title: trip.title,
+      slug: trip.slug,
+      dates: formatDateRange(trip.startDate, trip.endDate || trip.startDate),
+      isPast: !isFromToday(trip.startDate),
+      published: Boolean(trip.published),
+      totalPlaces: Number(trip.totalPlaces) || 0,
+      manualPlaces: Number(trip.manualPlacesTaken) || 0,
+      bookedPlaces: Number(trip.placesBooked) || 0,
+      placesLeft: getPlacesLeft(trip),
+      pending: count(trip._id, 'pending_payment'),
+      depositPaid: count(trip._id, 'deposit_paid'),
+      paid: count(trip._id, 'paid'),
+      waitlist: waitingRows.length,
+      waitlistNotified: waitingRows.filter((row) => row.notifiedAt).length
+    };
+  });
+});
+
+/** The people waiting for a place, oldest first (all trips, or one). */
+export const adminListWaitlist = webMethod(ADMIN_ACCESS, async (tripId) => {
+  const [rows, trips] = await Promise.all([
+    fetchAll(() => {
+      const query = wixData.query(WAITLIST).ascending('_createdDate');
+      return tripId ? query.eq('trip', String(tripId)) : query;
+    }).catch(() => []),
+    tripsById()
+  ]);
+  return rows.map((row) => {
+    const trip = trips.get(idOf(row.trip));
+    return {
+      _id: row._id,
+      name: row.name || '',
+      email: row.email || '',
+      phone: row.phone || '',
+      tripTitle: trip ? trip.title : '',
+      sinceText: longDate(row._createdDate),
+      notifiedText: row.notifiedAt ? longDate(row.notifiedAt) : ''
+    };
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// CSV exports
+// ---------------------------------------------------------------------------------------------
+
+const BOOKING_COLUMNS = [
+  'Référence', 'Date', 'Statut', 'Séjour', 'Dates du séjour', 'Formule', 'Participants', 'Nom', 'E-mail', 'Téléphone',
+  'Assurance', 'Total', 'Réglé', 'Reste à régler', 'Solde avant le', 'Mode de règlement', 'Place gardée jusqu\'au', 'Notes'
+];
+const PARTICIPANT_COLUMNS = [
+  'Référence', 'Statut', 'Séjour', 'Dates du séjour', 'Contact principal', 'Prénom', 'Nom', 'E-mail', 'Téléphone',
+  'Date de naissance', 'Lieu de naissance', 'Adresse', 'Code postal', 'Ville', 'Personne à prévenir', 'Téléphone urgence', 'Notes'
+];
+const INSURED_COLUMNS = [...PARTICIPANT_COLUMNS.slice(0, 4), 'Assurance', 'Montant assurance', ...PARTICIPANT_COLUMNS.slice(5, 14)];
+
+/**
+ * A CSV file the dashboard downloads. kind: "bookings" (every booking), "participants" (the people of the
+ * bookings that hold places) or "insured" (the people of the confirmed bookings that took an insurance,
+ * the list sent to the insurer). tripId limits it to one trip.
+ */
+export const adminExportCsv = webMethod(ADMIN_ACCESS, async (request = {}) => {
+  const kind = String(request.kind || '');
+  if (!['bookings', 'participants', 'insured'].includes(kind)) {
+    throw new Error('Export inconnu.');
+  }
+  const tripId = request.tripId ? String(request.tripId) : '';
+  const trips = await tripsById();
+  const tripName = tripId && trips.get(tripId) ? trips.get(tripId).slug || 'sejour' : 'tous-les-sejours';
+  const day = new Date().toISOString().slice(0, 10);
+
+  const bookings = await fetchAll(() => {
+    let query = wixData.query(BOOKINGS).ascending('_createdDate');
+    if (tripId) {
+      query = query.eq('trip', tripId);
+    }
+    if (kind === 'participants') {
+      query = query.hasSome('status', ACTIVE_STATUSES);
+    } else if (kind === 'insured') {
+      query = query.hasSome('status', INSURED_STATUSES);
+    }
+    return query;
+  });
+  const tripOf = (booking) => trips.get(idOf(booking.trip)) || {};
+  const datesOf = (trip) => (trip.startDate ? formatDateRange(trip.startDate, trip.endDate || trip.startDate) : '');
+
+  if (kind === 'bookings') {
+    const rows = bookings.map((booking) => {
+      const trip = tripOf(booking);
+      return [
+        booking.reference, shortDate(booking._createdDate), STATUS_LABELS[booking.status] || booking.status, trip.title || '',
+        datesOf(trip), booking.optionLabel || '', Number(booking.participantsCount) || 0, booking.leadName || '',
+        booking.leadEmail || '', booking.leadPhone || '', booking.insuranceName || '', round2(Number(booking.total) || 0),
+        round2(Number(booking.amountPaid) || 0), round2(Number(booking.balanceDue) || 0), shortDate(booking.balanceDueDate),
+        METHOD_LABELS[booking.paymentMethod] || booking.paymentMethod || '', shortDate(booking.holdUntil), booking.notes || ''
+      ];
+    });
+    return { filename: `inscriptions-${tripName}-${day}.csv`, csv: toCsv(BOOKING_COLUMNS, rows), count: rows.length };
+  }
+
+  const wanted = kind === 'insured' ? bookings.filter((booking) => booking.insuranceName) : bookings;
+  const byId = new Map(wanted.map((booking) => [booking._id, booking]));
+  const people = (await fetchAll(() => wixData.query(PARTICIPANTS).ascending('_createdDate'))).filter((person) =>
+    byId.has(idOf(person.booking))
+  );
+  const rows = people.map((person) => {
+    const booking = byId.get(idOf(person.booking));
+    const trip = tripOf(booking);
+    const common = [booking.reference, STATUS_LABELS[booking.status] || booking.status, trip.title || '', datesOf(trip)];
+    const identity = [
+      person.firstName || '', person.lastName || '', person.email || '', person.phone || '', shortDate(person.birthDate),
+      person.birthPlace || '', person.address || '', person.postalCode || '', person.city || ''
+    ];
+    if (kind === 'insured') {
+      const perPerson = Number(booking.participantsCount) > 0 ? round2((Number(booking.insuranceAmount) || 0) / Number(booking.participantsCount)) : 0;
+      return [...common, booking.insuranceName, perPerson, ...identity];
+    }
+    return [...common, person.isLead ? 'Oui' : '', ...identity, person.emergencyName || '', person.emergencyPhone || '', person.notes || ''];
+  });
+  return {
+    filename: `${kind === 'insured' ? 'assures' : 'participants'}-${tripName}-${day}.csv`,
+    csv: toCsv(kind === 'insured' ? INSURED_COLUMNS : PARTICIPANT_COLUMNS, rows),
+    count: rows.length
+  };
+});
+
+// ---------------------------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------------------------
+
+const EDITABLE_SETTINGS = ['depositPercent', 'balanceDaysBefore', 'holdDays', 'maxParticipantsPerBooking', 'enabledMethods', ...Object.values(INSTRUCTION_KEYS)];
+
+function settingsForScreen(settings) {
+  const values = {};
+  EDITABLE_SETTINGS.forEach((key) => {
+    values[key] = settings[key];
+  });
+  return {
+    values,
+    methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value], instructionsKey: INSTRUCTION_KEYS[value] })),
+    ribUrl: settings.ribUrl || ''
+  };
+}
+
+export const adminGetSettings = webMethod(ADMIN_ACCESS, async () => settingsForScreen(await getSettings()));
+
+function wholeNumber(value, label, min, max) {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < min || number > max) {
+    throw new Error(`${label} : un nombre entier entre ${min} et ${max}.`);
+  }
+  return number;
+}
+
+/** Saves what Caroline changed in "Paramètres". Every value is checked here, whatever the screen sent. */
+export const adminSaveSettings = webMethod(ADMIN_ACCESS, async (values = {}) => {
+  const changes = {};
+  const deposit = Number(values.depositPercent);
+  if (!(deposit >= 1 && deposit <= 100)) {
+    throw new Error("Acompte : un pourcentage entre 1 et 100.");
+  }
+  changes.depositPercent = Math.round(deposit * 100) / 100;
+  changes.balanceDaysBefore = wholeNumber(values.balanceDaysBefore, 'Solde (jours avant le départ)', 0, 365);
+  changes.holdDays = wholeNumber(values.holdDays, 'Place gardée (jours)', 1, 60);
+  changes.maxParticipantsPerBooking = wholeNumber(values.maxParticipantsPerBooking, 'Participants par réservation', 1, 50);
+
+  const methods = Array.isArray(values.enabledMethods) ? values.enabledMethods : [];
+  if (methods.some((method) => !OFFLINE_METHODS.includes(method))) {
+    throw new Error('Moyen de règlement inconnu.');
+  }
+  if (!methods.length) {
+    throw new Error('Gardez au moins un moyen de règlement.');
+  }
+  changes.enabledMethods = OFFLINE_METHODS.filter((method) => methods.includes(method));
+
+  Object.values(INSTRUCTION_KEYS).forEach((key) => {
+    const text = String(values[key] === undefined || values[key] === null ? '' : values[key]).trim();
+    if (text.length > 1000) {
+      throw new Error('Les informations de règlement sont limitées à 1000 caractères.');
+    }
+    changes[key] = text;
+  });
+  return settingsForScreen(await saveSettings(changes));
 });
