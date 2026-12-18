@@ -10,7 +10,7 @@
 import { Permissions, webMethod } from 'wix-web-module';
 import wixData from 'wix-data';
 import { toCsv } from 'backend/csv';
-import { formatDateRange, formatLongDate, formatMoney, isFromToday, toDate } from 'backend/format';
+import { formatDateRange, formatLongDate, formatMoney, isFromToday, toDate, toDateOnly } from 'backend/format';
 import { INSTRUCTION_KEYS, METHOD_LABELS, OFFLINE_METHODS } from 'backend/paymentMethods';
 import { cancelBookingByAdmin, recordPayment } from 'backend/payments';
 import { ACTIVE_STATUSES, getPlacesLeft, withLivePlaces } from 'backend/places';
@@ -38,6 +38,13 @@ const idOf = (value) => (value && typeof value === 'object' ? value._id : value)
 const round2 = (number) => Math.round(number * 100) / 100;
 const money = (amount) => formatMoney(Number(amount) || 0);
 const longDate = (value) => (value ? formatLongDate(value) : '');
+// The dashboard can show English as well as French, so it also gets the plain values (a day as
+// "2027-03-07", a moment as an ISO text) and writes the dates itself. The *Text fields stay French.
+const dayOf = (value) => (value ? toDateOnly(value) : '');
+const momentOf = (value) => {
+  const date = value ? toDate(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : '';
+};
 
 // 2027-03-07 or a Date -> "07/03/2027" (what a spreadsheet and a French reader expect).
 function shortDate(value) {
@@ -86,6 +93,8 @@ function summary(booking, trip) {
     tripId: idOf(booking.trip),
     tripTitle: trip ? trip.title : '',
     tripDates: trip ? formatDateRange(trip.startDate, trip.endDate || trip.startDate) : '',
+    tripStart: trip ? dayOf(trip.startDate) : '',
+    tripEnd: trip ? dayOf(trip.endDate || trip.startDate) : '',
     optionLabel: booking.optionLabel || '',
     participantsCount: Number(booking.participantsCount) || 0,
     leadName: booking.leadName || '',
@@ -101,7 +110,9 @@ function summary(booking, trip) {
     balanceDue: Number(booking.balanceDue) || 0,
     balanceDueText: Number(booking.balanceDue) > 0 ? money(booking.balanceDue) : '',
     balanceDueDateText: longDate(booking.balanceDueDate),
+    balanceDueDate: dayOf(booking.balanceDueDate),
     holdUntilText: longDate(booking.holdUntil),
+    holdUntil: momentOf(booking.holdUntil),
     amountToReceive: toReceive,
     amountToReceiveText: toReceive > 0 ? money(toReceive) : '',
     createdText: longDate(booking._createdDate),
@@ -170,9 +181,13 @@ export const adminGetBooking = webMethod(Permissions.Anyone, async (bookingId) =
       insuranceName: booking.insuranceName || '',
       insuranceAmountText: Number(booking.insuranceAmount) > 0 ? money(booking.insuranceAmount) : '',
       tripTotalText: money(booking.tripTotal),
+      tripTotal: Number(booking.tripTotal) || 0,
+      insuranceAmount: Number(booking.insuranceAmount) || 0,
       cancelReason: booking.cancelReason || '',
       paymentModeLabel: booking.paymentMode === 'full' ? 'Paiement intégral' : 'Acompte puis solde',
-      termsAcceptedText: longDate(booking.cgvAcceptedAt)
+      paymentMode: booking.paymentMode === 'full' ? 'full' : 'deposit',
+      termsAcceptedText: longDate(booking.cgvAcceptedAt),
+      termsAcceptedAt: momentOf(booking.cgvAcceptedAt)
     },
     participants: participants.items
       .sort((a, b) => Number(Boolean(b.isLead)) - Number(Boolean(a.isLead)))
@@ -196,7 +211,9 @@ export const adminGetBooking = webMethod(Permissions.Anyone, async (bookingId) =
       method: payment.method,
       methodLabel: METHOD_LABELS[payment.method] || payment.method,
       amountText: money(payment.amount),
+      amount: Number(payment.amount) || 0,
       paidText: longDate(payment.paidAt),
+      paidAt: momentOf(payment.paidAt),
       note: payment.note || ''
     })),
     methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
@@ -236,6 +253,8 @@ export const adminListTrips = webMethod(Permissions.Anyone, async () => {
       title: trip.title,
       slug: trip.slug,
       dates: formatDateRange(trip.startDate, trip.endDate || trip.startDate),
+      startDate: dayOf(trip.startDate),
+      endDate: dayOf(trip.endDate || trip.startDate),
       isPast: !isFromToday(trip.startDate),
       published: Boolean(trip.published),
       totalPlaces: Number(trip.totalPlaces) || 0,
@@ -269,7 +288,9 @@ export const adminListWaitlist = webMethod(Permissions.Anyone, async (tripId) =>
       phone: row.phone || '',
       tripTitle: trip ? trip.title : '',
       sinceText: longDate(row._createdDate),
-      notifiedText: row.notifiedAt ? longDate(row.notifiedAt) : ''
+      since: momentOf(row._createdDate),
+      notifiedText: row.notifiedAt ? longDate(row.notifiedAt) : '',
+      notifiedAt: momentOf(row.notifiedAt)
     };
   });
 });

@@ -59,9 +59,296 @@ function esc(value) {
   );
 }
 
-const eur = (amount) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(Number(amount) || 0);
-const plural = (count, one, many) => `${count} ${count > 1 ? many : one}`;
 const safeHref = (url) => (typeof url === 'string' && /^https?:\/\/\S+$/i.test(url.trim()) ? url.trim() : '');
+
+// ---------- languages ----------
+// The dashboard speaks French (Caroline) and English (the FR / EN switch at the top). The French text in
+// the code is the key: this._t('Actualiser') is "Actualiser" in French and "Refresh" in English, and
+// {name} marks a value that the code puts in. Dates and amounts are written here from the plain values the
+// server sends, in the chosen language. Customer data (names, trip titles, notes) is shown as it is.
+// A text without an English entry would stay French: the browser test checks that none is missing.
+const LANG_KEY = 'lilika-admin-lang';
+const LANGS = ['fr', 'en'];
+const MONTHS = {
+  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+};
+
+const EN = {
+  // header and tabs
+  'Tableau de bord Lilika': 'Lilika dashboard',
+  'Inscriptions, séjours et paramètres.': 'Bookings, trips and settings.',
+  'Actualiser': 'Refresh',
+  'Langue': 'Language',
+  'Sections': 'Sections',
+  'Inscriptions': 'Bookings',
+  'Séjours': 'Trips',
+  'Paramètres': 'Settings',
+  'Chargement…': 'Loading…',
+  'Réessayer': 'Try again',
+  'Une erreur est survenue. Merci de réessayer.': 'Something went wrong. Please try again.',
+  'Le serveur met trop de temps à répondre. Merci de réessayer dans un instant.': 'The server is taking too long to answer. Please try again in a moment.',
+
+  // statuses and payment methods
+  'En attente de règlement': 'Awaiting payment',
+  'Acompte reçu': 'Deposit received',
+  'Réglée': 'Paid',
+  'Annulée': 'Cancelled',
+  'Expirée': 'Expired',
+  'Virement': 'Bank transfer',
+  'Chèque': 'Cheque',
+  'Chèques-vacances ANCV': 'ANCV holiday vouchers',
+  'Eusko': 'Eusko',
+  'Espèces': 'Cash',
+  'Paiement intégral': 'Full payment',
+  'Acompte puis solde': 'Deposit then balance',
+
+  // bookings list
+  'Tous les séjours': 'All trips',
+  'Tous les statuts': 'All statuses',
+  'Statut': 'Status',
+  'Séjour': 'Trip',
+  'Recherche': 'Search',
+  'Rechercher : nom, e-mail, téléphone, référence': 'Search: name, e-mail, phone, reference',
+  'Exporter (CSV) :': 'Export (CSV):',
+  'Participants': 'Participants',
+  "Assurés (pour l'assureur)": 'Insured (for the insurer)',
+  'Acomptes reçus': 'Deposits received',
+  'Réglées': 'Paid',
+  'Encaissé': 'Collected',
+  '{amount} à recevoir': '{amount} to receive',
+  '{amount} de soldes à recevoir': '{amount} of balances to receive',
+  'sur {count}': 'from {count}',
+  'participant': 'participant',
+  'participants': 'participants',
+  'inscription': 'booking',
+  'inscriptions': 'bookings',
+  'personne': 'person',
+  'personnes': 'people',
+  'ligne': 'line',
+  'lignes': 'lines',
+  'Aucune inscription ne correspond à ces filtres.': 'No booking matches these filters.',
+  'Aucune inscription pour le moment.': 'No booking yet.',
+  'Ouvrir {reference}, {name}': 'Open {reference}, {name}',
+  'Reçu {amount}': 'Received {amount}',
+
+  // one booking
+  '← Retour aux inscriptions': '← Back to bookings',
+  'Montants': 'Amounts',
+  'Assurance': 'Insurance',
+  'Total': 'Total',
+  "À régler à l'inscription": 'Due at booking',
+  'Déjà reçu': 'Already received',
+  'Reste à régler': 'Balance to pay',
+  'Solde avant le': 'Balance due by',
+  'Mode': 'Payment plan',
+  'Moyen choisi': 'Method chosen',
+  "Place gardée jusqu'au": 'Place held until',
+  'Contact principal': 'Main contact',
+  'Nom': 'Name',
+  'E-mail': 'E-mail',
+  'Téléphone': 'Phone',
+  'Inscrit le': 'Booked on',
+  'CGV acceptées le': 'Terms accepted on',
+  'Remarques': 'Remarks',
+  "Motif d'annulation": 'Cancellation reason',
+  "La place gardée n'a pas été réglée à temps.": 'The held place was not paid in time.',
+  'Réservation incomplète.': 'Incomplete booking.',
+  'Règlements reçus': 'Payments received',
+  'Aucun règlement enregistré.': 'No payment recorded.',
+  'Participants ({count})': 'Participants ({count})',
+  'Date de naissance': 'Date of birth',
+  'Lieu de naissance': 'Place of birth',
+  'Adresse': 'Address',
+  'Personne à prévenir': 'Emergency contact',
+
+  // payment and cancel forms
+  'Règlement reçu': 'Payment received',
+  'Règlement': 'Payment',
+  'Cette réservation a expiré. Un règlement la réactive si les places sont encore libres.': 'This booking has expired. A payment makes it active again if the places are still free.',
+  'Montant reçu (€)': 'Amount received (€)',
+  'Proposé : {amount}': 'Suggested: {amount}',
+  'Moyen de règlement': 'Payment method',
+  'Note (facultatif)': 'Note (optional)',
+  'n° de chèque, date du virement': 'cheque number, transfer date',
+  'Enregistrer le règlement': 'Record the payment',
+  'Cette réservation est entièrement réglée.': 'This booking is fully paid.',
+  'Réservation annulée': 'Booking cancelled',
+  'Aucun règlement ne peut plus être enregistré.': 'No more payments can be recorded.',
+  'Annuler la réservation': 'Cancel the booking',
+  'Motif (facultatif)': 'Reason (optional)',
+  'demande du client, doublon': 'customer request, duplicate',
+  'Annuler cette réservation': 'Cancel this booking',
+  'Enregistrer {amount} reçus par {method} pour {reference} ? Le client reçoit un e-mail de confirmation et cette action ne peut pas être annulée.': 'Record {amount} received by {method} for {reference}? The customer receives a confirmation e-mail and this cannot be undone.',
+  'Oui, enregistrer le règlement': 'Yes, record the payment',
+  'Modifier': 'Change',
+  'Retour': 'Back',
+  "Annuler {reference} ? Les places sont libérées et la liste d'attente est prévenue. Le client n'est pas prévenu par e-mail : pensez à le contacter.": 'Cancel {reference}? The places are freed and the waiting list is notified. The customer is not told by e-mail: remember to contact them.',
+  'Oui, annuler la réservation': 'Yes, cancel the booking',
+  'Indiquez le montant reçu (par exemple 204,65).': 'Enter the amount received (for example 204.65).',
+  'Règlement enregistré. La réservation était expirée : elle est réactivée.': 'Payment recorded. The booking had expired: it is active again.',
+  'Règlement enregistré. Le client reçoit un e-mail de confirmation.': 'Payment recorded. The customer receives a confirmation e-mail.',
+  'Réservation annulée. Les places sont libérées.': 'Booking cancelled. The places are freed.',
+
+  // exports
+  'Préparation…': 'Preparing…',
+  'Aucune ligne à exporter pour cette sélection.': 'Nothing to export for this selection.',
+  '{filename} : {count}.': '{filename}: {count}.',
+
+  // trips
+  'Aucun séjour.': 'No trips.',
+  'Masqué': 'Hidden',
+  'Passé': 'Past',
+  'Voir les inscriptions': 'View bookings',
+  'Participants (CSV)': 'Participants (CSV)',
+  'Assurés (CSV)': 'Insured (CSV)',
+  'Places': 'Places',
+  'Libres': 'Free',
+  '{left} sur {total}': '{left} of {total}',
+  'Réservées en ligne': 'Booked online',
+  'Prises hors site': 'Taken offline',
+  "Liste d'attente": 'Waiting list',
+  'prévenue': 'notified',
+  'prévenues': 'notified',
+  'Depuis le': 'Since',
+  'Prévenue le': 'Notified on',
+  "Personne sur la liste d'attente.": 'Nobody on the waiting list.',
+
+  // settings
+  'Acompte (%)': 'Deposit (%)',
+  "Part payée à l'inscription": 'Share paid at booking',
+  'Solde (jours avant le départ)': 'Balance (days before departure)',
+  'Date limite du solde': 'Balance deadline',
+  'Place gardée (jours)': 'Place held (days)',
+  'Pour un règlement hors ligne': 'For an offline payment',
+  'Participants par réservation': 'Participants per booking',
+  'Maximum': 'Maximum',
+  'Moyens de règlement proposés': 'Payment methods offered',
+  'Informations de règlement montrées au client': 'Payment information shown to the customer',
+  "Ce texte apparaît sur la page de réservation et dans l'e-mail. Laissez vide pour afficher « Lilika vous communique très prochainement les informations de règlement ».": 'This text appears on the booking page and in the e-mail. Leave it empty to show the French message "Lilika vous communique très prochainement les informations de règlement" (Lilika will send the payment details very soon).',
+  'RIB à télécharger : {link}': 'Bank details (RIB) to download: {link}',
+  'voir le fichier': 'see the file',
+  "Le RIB (PDF) s'ajoute dans le champ « ribPdf » des paramètres du site.": 'The RIB (PDF) is added in the "ribPdf" field of the site settings.',
+  'Enregistrer les paramètres': 'Save settings',
+  'Enregistrement…': 'Saving…',
+  "Paramètres enregistrés. Ils s'appliquent tout de suite à la page de réservation.": 'Settings saved. They apply to the booking page right away.',
+
+  // messages that come from the server (French there), shown in English here
+  'Réservation introuvable.': 'Booking not found.',
+  'Séjour introuvable.': 'Trip not found.',
+  'Merci de choisir le mode de règlement.': 'Please choose the payment method.',
+  'Merci de saisir un montant supérieur à 0.': 'Please enter an amount above 0.',
+  'Cette réservation est déjà réglée en totalité.': 'This booking is already fully paid.',
+  "Cette réservation est annulée : elle n'attend plus de règlement.": 'This booking is cancelled: it no longer waits for a payment.',
+  'Cette réservation est déjà annulée.': 'This booking is already cancelled.',
+  'Le délai de cette réservation est dépassé et il ne reste pas assez de places : le règlement reçu doit être remboursé.': 'The time limit of this booking has passed and there are not enough places left: the payment received must be refunded.',
+  'Export inconnu.': 'Unknown export.',
+  'Acompte : un pourcentage entre 1 et 100.': 'Deposit: a percentage between 1 and 100.',
+  'Moyen de règlement inconnu.': 'Unknown payment method.',
+  'Gardez au moins un moyen de règlement.': 'Keep at least one payment method.',
+  'Les informations de règlement sont limitées à 1000 caractères.': 'The payment information is limited to 1000 characters.'
+};
+
+// Server messages that carry a number or a name: [pattern, how to write it in English].
+const EN_ERRORS = [
+  [/^Le montant dépasse ce qu'il reste à régler \((.+) €\)\.$/, (m) => `The amount is more than what is left to pay (€${m[1].replace(',', '.')}).`],
+  [/^(.+) : un nombre entier entre (\d+) et (\d+)\.$/, (m, translate) => `${translate(m[1])}: a whole number between ${m[2]} and ${m[3]}.`]
+];
+
+const hasOwn = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+// A text in the chosen language, with its {name} values filled in. French is the text of the code itself.
+function translate(lang, key, values) {
+  const text = lang === 'en' && hasOwn(EN, key) ? EN[key] : key;
+  return values ? text.replace(/\{(\w+)\}/g, (whole, name) => (hasOwn(values, name) ? values[name] : whole)) : text;
+}
+
+// A message the server sent (it writes French): the English one when there is one, else as it came.
+function serverText(lang, message) {
+  const text = String(message || '');
+  if (lang !== 'en') {
+    return text;
+  }
+  if (hasOwn(EN, text)) {
+    return EN[text];
+  }
+  for (const [pattern, write] of EN_ERRORS) {
+    const found = pattern.exec(text);
+    if (found) {
+      return write(found, (label) => translate(lang, label));
+    }
+  }
+  return text;
+}
+
+// "2027-03-07" is that day, an ISO moment is read in UTC like on the server, so 5 February stays 5 February.
+function asDate(value) {
+  if (!value) {
+    return null;
+  }
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  const date = day ? new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]))) : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// "5 février 2027" / "5 February 2027"
+function longDate(lang, value) {
+  const date = asDate(value);
+  return date ? `${date.getUTCDate()} ${MONTHS[lang][date.getUTCMonth()]} ${date.getUTCFullYear()}` : '';
+}
+
+// "Du 15 au 17 janvier 2027", "Du 30 janvier au 2 février 2027", "Le 12 décembre 2026"
+// "15 to 17 January 2027", "30 January to 2 February 2027", "On 12 December 2026"
+function dateRange(lang, startValue, endValue) {
+  const start = asDate(startValue);
+  const end = asDate(endValue || startValue);
+  if (!start || !end) {
+    return '';
+  }
+  const sameDay = start.getTime() === end.getTime();
+  if (sameDay) {
+    return `${lang === 'en' ? 'On' : 'Le'} ${longDate(lang, end)}`;
+  }
+  const sameMonth = start.getUTCMonth() === end.getUTCMonth() && start.getUTCFullYear() === end.getUTCFullYear();
+  // French keeps the server's wording. English adds the first year when the trip crosses New Year.
+  const crossesYear = start.getUTCFullYear() !== end.getUTCFullYear();
+  const from = sameMonth ? `${start.getUTCDate()}` : lang === 'en' && crossesYear ? longDate(lang, start) : `${start.getUTCDate()} ${MONTHS[lang][start.getUTCMonth()]}`;
+  return lang === 'en' ? `${from} to ${longDate(lang, end)}` : `Du ${from} au ${longDate(lang, end)}`;
+}
+
+// 290 -> "290 €" / "€290", 2600 -> "2 600 €" / "€2,600", 24.65 -> "24,65 €" / "€24.65"
+function money(lang, amount) {
+  const value = Number(amount) || 0;
+  const whole = Math.abs(value - Math.round(value)) < 0.001;
+  const [integer, decimals] = (whole ? String(Math.round(Math.abs(value))) : Math.abs(value).toFixed(2)).split('.');
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'en' ? ',' : '\u202F');
+  const number = decimals ? `${grouped}${lang === 'en' ? '.' : ','}${decimals}` : grouped;
+  const sign = value < 0 && Number(number.replace(/\D/g, '')) !== 0 ? '-' : '';
+  return lang === 'en' ? `${sign}€${number}` : `${sign}${number}\u00A0€`;
+}
+
+// French says "0 participant, 1 participant, 2 participants"; English says "0 participants, 1 participant".
+const isMany = (lang, count) => (lang === 'en' ? count !== 1 : count > 1);
+
+function readLanguage() {
+  try {
+    const saved = window.localStorage.getItem(LANG_KEY);
+    if (LANGS.includes(saved)) {
+      return saved;
+    }
+  } catch (error) {
+    // storage can be blocked: French then
+  }
+  return 'fr';
+}
+
+function saveLanguage(lang) {
+  try {
+    window.localStorage.setItem(LANG_KEY, lang);
+  } catch (error) {
+    // the choice is then only kept until the page is reloaded
+  }
+}
 
 // "204,65" or "204.65" -> 204.65, anything else -> NaN
 function parseAmount(text) {
@@ -106,11 +393,21 @@ small { color: var(--muted); }
 .sub { color: var(--muted); margin-top: 2px; }
 
 .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
-.tabs { display: flex; gap: 6px; border-bottom: 2px solid var(--line); margin-bottom: 22px; overflow-x: auto; }
-.tab { appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -2px; padding: 12px 18px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
+/* The grey line is a shadow, not a border the tabs overlap: an overlap made the row scroll by 2px, and Windows then drew a tiny scrollbar. */
+.tabs { display: flex; gap: 6px; margin-bottom: 22px; overflow-x: auto; overflow-y: hidden; box-shadow: inset 0 -2px 0 var(--line); scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { appearance: none; background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 18px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected=true] { color: var(--ink); border-bottom-color: var(--orange); }
-.tab:focus-visible, .btn:focus-visible, .row:focus-visible, .link:focus-visible { outline: 3px solid rgba(219, 116, 20, 0.45); outline-offset: 2px; }
+.tab:focus-visible, .btn:focus-visible, .row:focus-visible, .link:focus-visible, .lang button:focus-visible { outline: 3px solid rgba(219, 116, 20, 0.45); outline-offset: 2px; }
+.tab:focus-visible { outline-offset: -3px; }
+
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.lang { display: inline-flex; border: 2px solid var(--orange); border-radius: 4px; overflow: hidden; }
+.lang button { appearance: none; border: 0; background: #fff; color: var(--orange-dark); font-weight: 700; font-size: 13px; min-width: 42px; min-height: 32px; padding: 0 10px; cursor: pointer; }
+.lang button + button { border-left: 2px solid var(--orange); }
+.lang button[aria-pressed=true] { background: var(--orange); color: #fff; }
+.lang button:focus-visible { outline-offset: -4px; }
 
 .btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 20px; border: 2px solid var(--orange); border-radius: 4px; background: var(--orange); color: #fff; font-weight: 700; cursor: pointer; text-decoration: none; transition: background 0.15s, border-color 0.15s; }
 .btn:hover:not(:disabled) { background: var(--orange-dark); border-color: var(--orange-dark); }
@@ -207,6 +504,7 @@ small { color: var(--muted); }
   .panel { padding: 16px; }
   .btn { width: 100%; }
   .btn.small, .tab { width: auto; }
+  .tab { padding: 12px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -238,6 +536,8 @@ class LilikaAdmin extends HTMLElement {
     this._confirm = null;
     // What was typed in the payment and cancel forms, kept when Caroline goes back from the confirmation.
     this._draft = {};
+    this._settingsDraft = null;
+    this._lang = readLanguage();
     this._busy = false;
     this._loadError = '';
   }
@@ -279,16 +579,14 @@ class LilikaAdmin extends HTMLElement {
 
   _build() {
     this._built = true;
+    // translate="no": the browser's own page translation would fight with the FR / EN switch.
     this._root.innerHTML = `<style>${CSS}</style>
-      <div class="wrap" role="region" aria-label="Tableau de bord Lilika">
-        <div class="top"><div><h2>Tableau de bord Lilika</h2><p class="sub">Inscriptions, séjours et paramètres.</p></div>
-          <button type="button" class="btn secondary small" data-action="refresh">Actualiser</button></div>
-        <div class="tabs" role="tablist" aria-label="Sections">${TABS.map(
-          ([key, label]) => `<button type="button" class="tab" role="tab" id="tab-${key}" data-action="tab" data-tab="${key}" aria-selected="${key === 'bookings'}">${label}</button>`
-        ).join('')}</div>
+      <div class="wrap" role="region" translate="no">
+        <div id="chrome"></div>
         <div id="notice" role="status" aria-live="polite"></div>
         <div id="content"></div>
       </div>`;
+    this._renderChrome();
     this._content = this._root.getElementById('content');
     this._noticeBox = this._root.getElementById('notice');
 
@@ -313,8 +611,89 @@ class LilikaAdmin extends HTMLElement {
       }
     });
     this._setupResizeReport();
-    this._content.innerHTML = '<div class="state"><span class="spinner"></span>Chargement…</div>';
+    this._content.innerHTML = this._loadingHtml();
   }
+
+  // ---------- language ----------
+
+  // Used by the browser test: the texts and writers of this file.
+  static get i18n() {
+    return { EN, STATUSES, TABS, METHOD_FIELD_LABELS, DEFAULT_ERROR, TIMEOUT_ERROR, serverText, translate, money, longDate, dateRange, isMany };
+  }
+
+  _t(key, values) {
+    return translate(this._lang, key, values);
+  }
+
+  // Like _t, but the values are HTML already prepared by the caller (escaped, maybe with <strong>);
+  // only the text around them is escaped here.
+  _tx(key, values) {
+    return esc(this._t(key)).replace(/\{(\w+)\}/g, (whole, name) => (hasOwn(values, name) ? values[name] : whole));
+  }
+
+  _money(amount) {
+    return money(this._lang, amount);
+  }
+
+  _date(value) {
+    return longDate(this._lang, value);
+  }
+
+  _range(start, end) {
+    return dateRange(this._lang, start, end);
+  }
+
+  _plural(count, one, many) {
+    return `${count} ${this._t(isMany(this._lang, count) ? many : one)}`;
+  }
+
+  // The title, the FR / EN switch, the refresh button and the tabs.
+  _renderChrome() {
+    const wrap = this._root.querySelector('.wrap');
+    wrap.setAttribute('lang', this._lang);
+    wrap.setAttribute('aria-label', this._t('Tableau de bord Lilika'));
+    this._root.getElementById('chrome').innerHTML = `
+      <div class="top"><div><h2>${esc(this._t('Tableau de bord Lilika'))}</h2><p class="sub">${esc(this._t('Inscriptions, séjours et paramètres.'))}</p></div>
+        <div class="top-actions">
+          <div class="lang" role="group" aria-label="${esc(this._t('Langue'))}">${LANGS.map(
+            (code) => `<button type="button" lang="${code}" data-action="lang" data-lang="${code}" aria-pressed="${code === this._lang}" title="${code === 'fr' ? 'Français' : 'English'}">${code.toUpperCase()}</button>`
+          ).join('')}</div>
+          <button type="button" class="btn secondary small" data-action="refresh">${esc(this._t('Actualiser'))}</button></div></div>
+      <div class="tabs" role="tablist" aria-label="${esc(this._t('Sections'))}">${TABS.map(
+        ([key, label]) => `<button type="button" class="tab" role="tab" id="tab-${key}" data-action="tab" data-tab="${key}" aria-selected="${key === this._tab}">${esc(this._t(label))}</button>`
+      ).join('')}</div>`;
+  }
+
+  // Keeps what is being typed (a payment, a reason, the settings), so changing language loses nothing.
+  _captureForms() {
+    const read = (id) => {
+      const field = this._root.getElementById(id);
+      return field ? field.value : undefined;
+    };
+    if (this._detailId && !this._confirm && this._root.getElementById('pay-amount')) {
+      this._draft = { ...this._draft, amount: read('pay-amount'), method: read('pay-method'), note: read('pay-note') };
+    }
+    if (this._detailId && !this._confirm && this._root.getElementById('cancel-reason')) {
+      this._draft = { ...this._draft, reason: read('cancel-reason') };
+    }
+    if (!this._detailId && this._tab === 'settings' && this._settings && this._root.getElementById('saveButton')) {
+      this._settingsDraft = this._formValues();
+    }
+  }
+
+  _setLanguage(lang) {
+    if (!LANGS.includes(lang) || lang === this._lang) {
+      return;
+    }
+    this._captureForms();
+    this._lang = lang;
+    saveLanguage(lang);
+    debug('language', lang);
+    this._say('', '');
+    this._renderChrome();
+    this._renderContent();
+  }
+
 
   // Wix re-measures a custom element only after an attribute is set, so the page code answers
   // this event with a benign attribute. Without it the page grows under the footer.
@@ -453,8 +832,13 @@ class LilikaAdmin extends HTMLElement {
     this._pump();
   }
 
-  _errorText(error) {
+  // The message as the server (or this file) wrote it, in French. It is turned into the chosen language when it is shown.
+  _rawError(error) {
     return error && typeof error.message === 'string' && error.message ? error.message : DEFAULT_ERROR;
+  }
+
+  _errorText(error) {
+    return serverText(this._lang, this._rawError(error));
   }
 
   // ---------- messages ----------
@@ -473,7 +857,7 @@ class LilikaAdmin extends HTMLElement {
 
   async _loadBookings({ quiet = false } = {}) {
     if (!quiet) {
-      this._content.innerHTML = '<div class="state"><span class="spinner"></span>Chargement…</div>';
+      this._content.innerHTML = this._loadingHtml();
     }
     try {
       const [bookings, trips] = await Promise.all([this._rpc('listBookings', {}), this._rpc('listTrips')]);
@@ -481,7 +865,7 @@ class LilikaAdmin extends HTMLElement {
       this._trips = trips;
       this._loadError = '';
     } catch (error) {
-      this._loadError = this._errorText(error);
+      this._loadError = this._rawError(error);
     }
     this._renderContent();
   }
@@ -491,18 +875,19 @@ class LilikaAdmin extends HTMLElement {
       this._trips = await this._rpc('listTrips');
       this._loadError = '';
     } catch (error) {
-      this._loadError = this._errorText(error);
+      this._loadError = this._rawError(error);
     }
     this._renderContent();
   }
 
   async _loadSettings() {
-    this._content.innerHTML = '<div class="state"><span class="spinner"></span>Chargement…</div>';
+    this._settingsDraft = null;
+    this._content.innerHTML = this._loadingHtml();
     try {
       this._settings = await this._rpc('getSettings');
       this._loadError = '';
     } catch (error) {
-      this._loadError = this._errorText(error);
+      this._loadError = this._rawError(error);
     }
     this._renderContent();
   }
@@ -513,12 +898,12 @@ class LilikaAdmin extends HTMLElement {
     this._confirm = null;
     this._draft = {};
     this._say('', '');
-    this._content.innerHTML = '<div class="state"><span class="spinner"></span>Chargement…</div>';
+    this._content.innerHTML = this._loadingHtml();
     try {
       this._detail = await this._rpc('getBooking', { id });
       this._loadError = '';
     } catch (error) {
-      this._loadError = this._errorText(error);
+      this._loadError = this._rawError(error);
     }
     this._renderContent();
     this._focusHeading();
@@ -535,6 +920,9 @@ class LilikaAdmin extends HTMLElement {
 
   _act(action, target) {
     switch (action) {
+      case 'lang':
+        this._setLanguage(target.dataset.lang);
+        break;
       case 'tab':
         this._switchTab(target.dataset.tab);
         break;
@@ -592,6 +980,7 @@ class LilikaAdmin extends HTMLElement {
 
   _switchTab(tab) {
     this._tab = tab;
+    this._settingsDraft = null;
     this._detailId = null;
     this._detail = null;
     this._confirm = null;
@@ -644,7 +1033,7 @@ class LilikaAdmin extends HTMLElement {
     const note = this._root.getElementById('pay-note').value.trim();
     this._draft = { ...this._draft, amount: typed, method, note };
     if (!(amount > 0)) {
-      this._say('error', 'Indiquez le montant reçu (par exemple 204,65).');
+      this._say('error', this._t('Indiquez le montant reçu (par exemple 204,65).'));
       return;
     }
     this._say('', '');
@@ -657,7 +1046,7 @@ class LilikaAdmin extends HTMLElement {
     const { amount, method, note } = this._confirm;
     await this._run(async () => {
       const result = await this._rpc('recordPayment', { bookingId: booking._id, amount, method, note });
-      this._say('ok', result.reopened ? 'Règlement enregistré. La réservation était expirée : elle est réactivée.' : 'Règlement enregistré. Le client reçoit un e-mail de confirmation.');
+      this._say('ok', this._t(result.reopened ? 'Règlement enregistré. La réservation était expirée : elle est réactivée.' : 'Règlement enregistré. Le client reçoit un e-mail de confirmation.'));
     });
   }
 
@@ -674,7 +1063,7 @@ class LilikaAdmin extends HTMLElement {
     const { reason } = this._confirm;
     await this._run(async () => {
       await this._rpc('cancelBooking', { bookingId: booking._id, reason });
-      this._say('ok', 'Réservation annulée. Les places sont libérées.');
+      this._say('ok', this._t('Réservation annulée. Les places sont libérées.'));
     });
   }
 
@@ -709,14 +1098,14 @@ class LilikaAdmin extends HTMLElement {
     this._busy = true;
     const label = button.textContent;
     button.disabled = true;
-    button.textContent = 'Préparation…';
+    button.textContent = this._t('Préparation…');
     try {
       const file = await this._rpc('exportCsv', { kind, tripId });
       if (!file.count) {
-        this._say('error', 'Aucune ligne à exporter pour cette sélection.');
+        this._say('error', this._t('Aucune ligne à exporter pour cette sélection.'));
       } else {
         this._download(file.filename, file.csv);
-        this._say('ok', `${file.filename} : ${plural(file.count, 'ligne', 'lignes')}.`);
+        this._say('ok', this._t('{filename} : {count}.', { filename: file.filename, count: this._plural(file.count, 'ligne', 'lignes') }));
       }
     } catch (error) {
       this._say('error', this._errorText(error));
@@ -759,24 +1148,27 @@ class LilikaAdmin extends HTMLElement {
     if (this._busy) {
       return;
     }
-    const value = (id) => this._root.getElementById(id).value;
+    const form = this._formValues();
     const values = {
-      depositPercent: Number(String(value('s-depositPercent')).replace(',', '.')),
-      balanceDaysBefore: Number(value('s-balanceDaysBefore')),
-      holdDays: Number(value('s-holdDays')),
-      maxParticipantsPerBooking: Number(value('s-maxParticipantsPerBooking')),
-      enabledMethods: [...this._root.querySelectorAll('input[name=method]:checked')].map((input) => input.value)
+      depositPercent: Number(String(form.depositPercent).replace(',', '.')),
+      balanceDaysBefore: Number(form.balanceDaysBefore),
+      holdDays: Number(form.holdDays),
+      maxParticipantsPerBooking: Number(form.maxParticipantsPerBooking),
+      enabledMethods: form.enabledMethods
     };
     this._settings.methods.forEach((method) => {
-      values[method.instructionsKey] = value(`s-${method.instructionsKey}`);
+      values[method.instructionsKey] = form[method.instructionsKey];
     });
+    // What was typed stays on the screen if the server refuses it.
+    this._settingsDraft = form;
     this._busy = true;
     const button = this._root.getElementById('saveButton');
     button.disabled = true;
-    button.textContent = 'Enregistrement…';
+    button.textContent = this._t('Enregistrement…');
     try {
       this._settings = await this._rpc('saveSettings', values);
-      this._say('ok', 'Paramètres enregistrés. Ils s\'appliquent tout de suite à la page de réservation.');
+      this._settingsDraft = null;
+      this._say('ok', this._t("Paramètres enregistrés. Ils s'appliquent tout de suite à la page de réservation."));
     } catch (error) {
       this._say('error', this._errorText(error));
     } finally {
@@ -787,9 +1179,13 @@ class LilikaAdmin extends HTMLElement {
 
   // ---------- rendering ----------
 
+  _loadingHtml() {
+    return `<div class="state"><span class="spinner"></span>${esc(this._t('Chargement…'))}</div>`;
+  }
+
   _renderContent() {
     if (this._loadError) {
-      this._content.innerHTML = `<div class="state"><p>${esc(this._loadError)}</p><button type="button" class="btn" data-action="retry">Réessayer</button></div>`;
+      this._content.innerHTML = `<div class="state"><p>${esc(serverText(this._lang, this._loadError))}</p><button type="button" class="btn" data-action="retry">${esc(this._t('Réessayer'))}</button></div>`;
       return;
     }
     if (this._detailId) {
@@ -803,32 +1199,42 @@ class LilikaAdmin extends HTMLElement {
     }
   }
 
+  _statusLabel(code) {
+    const known = STATUSES.find(([value]) => value === code);
+    return known ? this._t(known[1]) : code || '';
+  }
+
+  _methodLabel(value, fallback) {
+    return METHOD_FIELD_LABELS[value] ? this._t(METHOD_FIELD_LABELS[value]) : fallback || value || '';
+  }
+
   _statusBadge(booking) {
-    return `<span class="badge ${STATUS_CLASS[booking.status] || 's-off'}">${esc(booking.statusLabel)}</span>`;
+    return `<span class="badge ${STATUS_CLASS[booking.status] || 's-off'}">${esc(this._statusLabel(booking.status))}</span>`;
   }
 
   _renderBookings() {
     if (!this._bookings) {
-      this._content.innerHTML = '<div class="state"><span class="spinner"></span>Chargement…</div>';
+      this._content.innerHTML = this._loadingHtml();
       return;
     }
+    const t = (key, values) => esc(this._t(key, values));
     const trips = this._trips || [];
-    const tripOptions = ['<option value="">Tous les séjours</option>']
-      .concat(trips.map((trip) => `<option value="${esc(trip._id)}"${trip._id === this._filters.tripId ? ' selected' : ''}>${esc(trip.title)} (${esc(trip.dates)})</option>`))
+    const tripOptions = [`<option value="">${t('Tous les séjours')}</option>`]
+      .concat(trips.map((trip) => `<option value="${esc(trip._id)}"${trip._id === this._filters.tripId ? ' selected' : ''}>${esc(trip.title)} (${esc(this._range(trip.startDate, trip.endDate))})</option>`))
       .join('');
-    const statusOptions = ['<option value="">Tous les statuts</option>']
-      .concat(STATUSES.map(([value, label]) => `<option value="${value}"${value === this._filters.status ? ' selected' : ''}>${label}</option>`))
+    const statusOptions = [`<option value="">${t('Tous les statuts')}</option>`]
+      .concat(STATUSES.map(([value, label]) => `<option value="${value}"${value === this._filters.status ? ' selected' : ''}>${t(label)}</option>`))
       .join('');
     this._content.innerHTML = `<div id="stats" class="stats"></div>
       <div class="filters">
-        <label class="visually-hidden" for="f-status">Statut</label><select id="f-status">${statusOptions}</select>
-        <label class="visually-hidden" for="f-trip">Séjour</label><select id="f-trip">${tripOptions}</select>
-        <label class="visually-hidden" for="f-search">Recherche</label><input id="f-search" class="grow" type="search" placeholder="Rechercher : nom, e-mail, téléphone, référence" value="${esc(this._filters.search)}" autocomplete="off">
+        <label class="visually-hidden" for="f-status">${t('Statut')}</label><select id="f-status">${statusOptions}</select>
+        <label class="visually-hidden" for="f-trip">${t('Séjour')}</label><select id="f-trip">${tripOptions}</select>
+        <label class="visually-hidden" for="f-search">${t('Recherche')}</label><input id="f-search" class="grow" type="search" placeholder="${t('Rechercher : nom, e-mail, téléphone, référence')}" value="${esc(this._filters.search)}" autocomplete="off">
       </div>
-      <div class="exports"><span>Exporter (CSV) :</span>
-        <button type="button" class="btn secondary small" data-action="export" data-kind="bookings" data-scope="filter">Inscriptions</button>
-        <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-scope="filter">Participants</button>
-        <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-scope="filter">Assurés (pour l'assureur)</button>
+      <div class="exports"><span>${t('Exporter (CSV) :')}</span>
+        <button type="button" class="btn secondary small" data-action="export" data-kind="bookings" data-scope="filter">${t('Inscriptions')}</button>
+        <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-scope="filter">${t('Participants')}</button>
+        <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-scope="filter">${t("Assurés (pour l'assureur)")}</button>
       </div>
       <div id="results" class="list"></div>`;
     this._renderResults();
@@ -851,29 +1257,30 @@ class LilikaAdmin extends HTMLElement {
     if (!stats || !results) {
       return;
     }
+    const t = (key, values) => esc(this._t(key, values));
     const ofTrip = (this._bookings || []).filter((booking) => !this._filters.tripId || booking.tripId === this._filters.tripId);
     const group = (status) => ofTrip.filter((booking) => booking.status === status);
     const waiting = group('pending_payment');
     const deposit = group('deposit_paid');
     const sum = (list, read) => list.reduce((total, booking) => total + read(booking), 0);
     stats.innerHTML = `
-      <div class="stat"><b>${waiting.length}</b><span>En attente de règlement</span><small>${eur(sum(waiting, (b) => b.dueNow - b.amountPaid))} à recevoir</small></div>
-      <div class="stat"><b>${deposit.length}</b><span>Acomptes reçus</span><small>${eur(sum(deposit, (b) => b.balanceDue))} de soldes à recevoir</small></div>
-      <div class="stat"><b>${group('paid').length}</b><span>Réglées</span><small>${plural(sum(group('paid'), (b) => b.participantsCount), 'participant', 'participants')}</small></div>
-      <div class="stat"><b>${eur(sum(ofTrip, (b) => b.amountPaid))}</b><span>Encaissé</span><small>sur ${plural(ofTrip.length, 'inscription', 'inscriptions')}</small></div>`;
+      <div class="stat"><b>${waiting.length}</b><span>${t('En attente de règlement')}</span><small>${t('{amount} à recevoir', { amount: this._money(sum(waiting, (b) => b.dueNow - b.amountPaid)) })}</small></div>
+      <div class="stat"><b>${deposit.length}</b><span>${t('Acomptes reçus')}</span><small>${t('{amount} de soldes à recevoir', { amount: this._money(sum(deposit, (b) => b.balanceDue)) })}</small></div>
+      <div class="stat"><b>${group('paid').length}</b><span>${t('Réglées')}</span><small>${esc(this._plural(sum(group('paid'), (b) => b.participantsCount), 'participant', 'participants'))}</small></div>
+      <div class="stat"><b>${esc(this._money(sum(ofTrip, (b) => b.amountPaid)))}</b><span>${t('Encaissé')}</span><small>${t('sur {count}', { count: this._plural(ofTrip.length, 'inscription', 'inscriptions') })}</small></div>`;
 
     const rows = this._filtered();
     if (!rows.length) {
-      results.innerHTML = `<div class="state">${(this._bookings || []).length ? 'Aucune inscription ne correspond à ces filtres.' : 'Aucune inscription pour le moment.'}</div>`;
+      results.innerHTML = `<div class="state">${t((this._bookings || []).length ? 'Aucune inscription ne correspond à ces filtres.' : 'Aucune inscription pour le moment.')}</div>`;
       return;
     }
     results.innerHTML = rows
       .map(
-        (booking) => `<button type="button" class="row" data-action="open" data-id="${esc(booking._id)}" aria-label="Ouvrir ${esc(booking.reference)}, ${esc(booking.leadName)}">
-          <span><strong>${esc(booking.reference)}</strong><small>${esc(booking.createdText)}</small></span>
-          <span class="c-trip"><strong>${esc(booking.tripTitle)}</strong><small>${esc(booking.tripDates)}${booking.optionLabel ? ' · ' + esc(booking.optionLabel) : ''} · ${plural(booking.participantsCount, 'personne', 'personnes')}</small></span>
+        (booking) => `<button type="button" class="row" data-action="open" data-id="${esc(booking._id)}" aria-label="${t('Ouvrir {reference}, {name}', { reference: booking.reference, name: booking.leadName })}">
+          <span><strong>${esc(booking.reference)}</strong><small>${esc(this._date(booking.createdAt))}</small></span>
+          <span class="c-trip"><strong>${esc(booking.tripTitle)}</strong><small>${esc(this._range(booking.tripStart, booking.tripEnd))}${booking.optionLabel ? ' · ' + esc(booking.optionLabel) : ''} · ${esc(this._plural(booking.participantsCount, 'personne', 'personnes'))}</small></span>
           <span class="c-client"><strong>${esc(booking.leadName)}</strong><small>${esc(booking.leadEmail)}</small></span>
-          <span class="money"><strong>${esc(booking.totalText)}</strong><small>Reçu ${esc(booking.amountPaidText)}</small></span>
+          <span class="money"><strong>${esc(this._money(booking.total))}</strong><small>${t('Reçu {amount}', { amount: this._money(booking.amountPaid) })}</small></span>
           <span>${this._statusBadge(booking)}</span></button>`
       )
       .join('');
@@ -888,51 +1295,54 @@ class LilikaAdmin extends HTMLElement {
     if (!this._detail) {
       return;
     }
+    const t = (key, values) => esc(this._t(key, values));
     const { booking, participants, payments } = this._detail;
     const mail = booking.leadEmail ? `<a href="mailto:${esc(booking.leadEmail)}">${esc(booking.leadEmail)}</a>` : '';
     const phone = booking.leadPhone ? `<a href="tel:${esc(booking.leadPhone.replace(/[^\d+]/g, ''))}">${esc(booking.leadPhone)}</a>` : '';
-    const reasons = { hold_expired: 'La place gardée n\'a pas été réglée à temps.', participants_failed: 'Réservation incomplète.' };
-    const why = booking.cancelReason ? esc(reasons[booking.cancelReason] || booking.cancelReason) : '';
+    const reasons = { hold_expired: "La place gardée n'a pas été réglée à temps.", participants_failed: 'Réservation incomplète.' };
+    const why = booking.cancelReason ? esc(reasons[booking.cancelReason] ? this._t(reasons[booking.cancelReason]) : booking.cancelReason) : '';
+    const money = (amount) => esc(this._money(amount));
+    const day = (value) => esc(this._date(value));
 
-    this._content.innerHTML = `<button type="button" class="btn secondary small back" data-action="back">← Retour aux inscriptions</button>
+    this._content.innerHTML = `<button type="button" class="btn secondary small back" data-action="back">${t('← Retour aux inscriptions')}</button>
       <div class="panel">
         <div class="d-head"><div><h3 tabindex="-1" data-focus>${esc(booking.reference)}</h3>
-          <p class="sub">${esc(booking.tripTitle)} · ${esc(booking.tripDates)}${booking.optionLabel ? ' · ' + esc(booking.optionLabel) : ''}</p></div>${this._statusBadge(booking)}</div>
+          <p class="sub">${esc(booking.tripTitle)} · ${esc(this._range(booking.tripStart, booking.tripEnd))}${booking.optionLabel ? ' · ' + esc(booking.optionLabel) : ''}</p></div>${this._statusBadge(booking)}</div>
         <div class="grid2">
-          <div class="box"><h4>Montants</h4>
-            ${this._kv('Séjour', esc(booking.tripTotalText))}
-            ${this._kv(booking.insuranceName || 'Assurance', esc(booking.insuranceAmountText))}
-            ${this._kv('Total', esc(booking.totalText), 'total')}
-            ${this._kv('À régler à l\'inscription', esc(eur(booking.dueNow)))}
-            ${this._kv('Déjà reçu', esc(booking.amountPaidText), 'total')}
-            ${this._kv('Reste à régler', esc(booking.balanceDueText))}
-            ${this._kv('Solde avant le', esc(booking.balanceDueDateText))}
-            ${this._kv('Mode', esc(booking.paymentModeLabel))}
-            ${this._kv('Moyen choisi', esc(booking.methodLabel))}
-            ${booking.status === 'pending_payment' ? this._kv('Place gardée jusqu\'au', esc(booking.holdUntilText)) : ''}</div>
-          <div class="box"><h4>Contact principal</h4>
-            ${this._kv('Nom', esc(booking.leadName))}
-            ${this._kv('E-mail', mail)}
-            ${this._kv('Téléphone', phone)}
-            ${this._kv('Inscrit le', esc(booking.createdText))}
-            ${this._kv('CGV acceptées le', esc(booking.termsAcceptedText))}
-            ${this._kv('Remarques', esc(booking.notes))}
-            ${why ? this._kv('Motif d\'annulation', why) : ''}</div>
+          <div class="box"><h4>${t('Montants')}</h4>
+            ${this._kv(this._t('Séjour'), money(booking.tripTotal))}
+            ${this._kv(booking.insuranceName || this._t('Assurance'), booking.insuranceAmount > 0 ? money(booking.insuranceAmount) : '')}
+            ${this._kv(this._t('Total'), money(booking.total), 'total')}
+            ${this._kv(this._t("À régler à l'inscription"), money(booking.dueNow))}
+            ${this._kv(this._t('Déjà reçu'), money(booking.amountPaid), 'total')}
+            ${this._kv(this._t('Reste à régler'), booking.balanceDue > 0 ? money(booking.balanceDue) : '')}
+            ${this._kv(this._t('Solde avant le'), day(booking.balanceDueDate))}
+            ${this._kv(this._t('Mode'), t(booking.paymentMode === 'full' ? 'Paiement intégral' : 'Acompte puis solde'))}
+            ${this._kv(this._t('Moyen choisi'), esc(this._methodLabel(booking.paymentMethod, booking.methodLabel)))}
+            ${booking.status === 'pending_payment' ? this._kv(this._t("Place gardée jusqu'au"), day(booking.holdUntil)) : ''}</div>
+          <div class="box"><h4>${t('Contact principal')}</h4>
+            ${this._kv(this._t('Nom'), esc(booking.leadName))}
+            ${this._kv(this._t('E-mail'), mail)}
+            ${this._kv(this._t('Téléphone'), phone)}
+            ${this._kv(this._t('Inscrit le'), day(booking.createdAt))}
+            ${this._kv(this._t('CGV acceptées le'), day(booking.termsAcceptedAt))}
+            ${this._kv(this._t('Remarques'), esc(booking.notes))}
+            ${why ? this._kv(this._t("Motif d'annulation"), why) : ''}</div>
         </div>
       </div>
-      <div class="panel"><h4>Règlements reçus</h4>${
+      <div class="panel"><h4>${t('Règlements reçus')}</h4>${
         payments.length
-          ? payments.map((p) => this._kv(`${p.paidText} · ${p.methodLabel}${p.note ? ' · ' + p.note : ''}`, esc(p.amountText))).join('')
-          : '<p class="sub">Aucun règlement enregistré.</p>'
+          ? payments.map((p) => this._kv(`${this._date(p.paidAt)} · ${this._methodLabel(p.method, p.methodLabel)}${p.note ? ' · ' + p.note : ''}`, money(p.amount))).join('')
+          : `<p class="sub">${t('Aucun règlement enregistré.')}</p>`
       }</div>
       <div class="panel" id="actions"></div>
-      <div class="panel"><h4>Participants (${participants.length})</h4>${participants.map((person) => this._renderPerson(person)).join('')}</div>`;
+      <div class="panel"><h4>${t('Participants ({count})', { count: participants.length })}</h4>${participants.map((person) => this._renderPerson(person)).join('')}</div>`;
     this._renderActions();
   }
 
   _renderPerson(person) {
-    const line = (label, value) => (value ? `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>` : '');
-    return `<div class="person"><h4>${esc(person.firstName)} ${esc(person.lastName)}${person.isLead ? ' <span class="tag">Contact principal</span>' : ''}</h4><dl>
+    const line = (key, value) => (value ? `<dt>${esc(this._t(key))}</dt><dd>${esc(value)}</dd>` : '');
+    return `<div class="person"><h4>${esc(person.firstName)} ${esc(person.lastName)}${person.isLead ? ` <span class="tag">${esc(this._t('Contact principal'))}</span>` : ''}</h4><dl>
       ${line('E-mail', person.email)}${line('Téléphone', person.phone)}${line('Date de naissance', person.birthDateText)}${line('Lieu de naissance', person.birthPlace)}
       ${line('Adresse', person.address)}${line('Personne à prévenir', [person.emergencyName, person.emergencyPhone].filter(Boolean).join(' · '))}${line('Remarques', person.notes)}</dl></div>`;
   }
@@ -943,44 +1353,48 @@ class LilikaAdmin extends HTMLElement {
     if (!box || !this._detail) {
       return;
     }
-    const { booking, methods } = this._detail;
+    const t = (key, values) => esc(this._t(key, values));
+    const { booking } = this._detail;
     const confirm = this._confirm;
     if (confirm && confirm.kind === 'pay') {
-      const label = (methods.find((m) => m.value === confirm.method) || {}).label || confirm.method;
-      box.innerHTML = `<h4>Règlement reçu</h4><div class="confirm"><p>Enregistrer <strong>${esc(eur(confirm.amount))}</strong> reçus par <strong>${esc(label)}</strong> pour ${esc(booking.reference)} ? Le client reçoit un e-mail de confirmation et cette action ne peut pas être annulée.</p>
-        <div class="btns"><button type="button" class="btn" data-action="pay-do">Oui, enregistrer le règlement</button><button type="button" class="btn secondary" data-action="confirm-back">Modifier</button></div></div>`;
+      box.innerHTML = `<h4>${t('Règlement reçu')}</h4><div class="confirm"><p>${this._tx('Enregistrer {amount} reçus par {method} pour {reference} ? Le client reçoit un e-mail de confirmation et cette action ne peut pas être annulée.', {
+        amount: `<strong>${esc(this._money(confirm.amount))}</strong>`,
+        method: `<strong>${esc(this._methodLabel(confirm.method))}</strong>`,
+        reference: esc(booking.reference)
+      })}</p>
+        <div class="btns"><button type="button" class="btn" data-action="pay-do">${t('Oui, enregistrer le règlement')}</button><button type="button" class="btn secondary" data-action="confirm-back">${t('Modifier')}</button></div></div>`;
       return;
     }
     if (confirm && confirm.kind === 'cancel') {
-      box.innerHTML = `<h4>Annuler la réservation</h4><div class="confirm"><p>Annuler ${esc(booking.reference)} ? Les places sont libérées et la liste d'attente est prévenue. Le client n'est pas prévenu par e-mail : pensez à le contacter.</p>
-        <div class="btns"><button type="button" class="btn danger" data-action="cancel-do">Oui, annuler la réservation</button><button type="button" class="btn secondary" data-action="confirm-back">Retour</button></div></div>`;
+      box.innerHTML = `<h4>${t('Annuler la réservation')}</h4><div class="confirm"><p>${t("Annuler {reference} ? Les places sont libérées et la liste d'attente est prévenue. Le client n'est pas prévenu par e-mail : pensez à le contacter.", { reference: booking.reference })}</p>
+        <div class="btns"><button type="button" class="btn danger" data-action="cancel-do">${t('Oui, annuler la réservation')}</button><button type="button" class="btn secondary" data-action="confirm-back">${t('Retour')}</button></div></div>`;
       return;
     }
 
     let html = '';
     const draft = this._draft || {};
     if (booking.canReceivePayment) {
-      const proposed = draft.amount !== undefined ? draft.amount : booking.amountToReceive > 0 ? String(booking.amountToReceive).replace('.', ',') : '';
+      const proposed = draft.amount !== undefined ? draft.amount : booking.amountToReceive > 0 ? String(booking.amountToReceive).replace('.', this._lang === 'en' ? '.' : ',') : '';
       const chosenMethod = draft.method || booking.paymentMethod;
-      html += `<h4>Règlement reçu</h4>
-        ${booking.status === 'expired' ? '<p class="sub" style="margin-bottom:12px">Cette réservation a expiré. Un règlement la réactive si les places sont encore libres.</p>' : ''}
+      html += `<h4>${t('Règlement reçu')}</h4>
+        ${booking.status === 'expired' ? `<p class="sub" style="margin-bottom:12px">${t('Cette réservation a expiré. Un règlement la réactive si les places sont encore libres.')}</p>` : ''}
         <form data-submit="pay-ask" novalidate><div class="form-row">
-          <label class="field"><span>Montant reçu (€)</span><input id="pay-amount" inputmode="decimal" autocomplete="off" value="${esc(proposed)}"><small>${booking.amountToReceive > 0 ? 'Proposé : ' + esc(booking.amountToReceiveText) : ''}</small></label>
-          <label class="field"><span>Moyen de règlement</span><select id="pay-method">${methods
-            .map((m) => `<option value="${esc(m.value)}"${m.value === chosenMethod ? ' selected' : ''}>${esc(m.label)}</option>`)
+          <label class="field"><span>${t('Montant reçu (€)')}</span><input id="pay-amount" inputmode="decimal" autocomplete="off" value="${esc(proposed)}"><small>${booking.amountToReceive > 0 ? t('Proposé : {amount}', { amount: this._money(booking.amountToReceive) }) : ''}</small></label>
+          <label class="field"><span>${t('Moyen de règlement')}</span><select id="pay-method">${this._detail.methods
+            .map((m) => `<option value="${esc(m.value)}"${m.value === chosenMethod ? ' selected' : ''}>${esc(this._methodLabel(m.value, m.label))}</option>`)
             .join('')}</select></label>
-          <label class="field"><span>Note (facultatif)</span><input id="pay-note" autocomplete="off" maxlength="200" value="${esc(draft.note || '')}" placeholder="n° de chèque, date du virement"></label></div>
-        <button type="submit" class="btn">Enregistrer le règlement</button></form>`;
+          <label class="field"><span>${t('Note (facultatif)')}</span><input id="pay-note" autocomplete="off" maxlength="200" value="${esc(draft.note || '')}" placeholder="${t('n° de chèque, date du virement')}"></label></div>
+        <button type="submit" class="btn">${t('Enregistrer le règlement')}</button></form>`;
     } else if (booking.status === 'paid') {
-      html += '<h4>Règlement</h4><p class="sub">Cette réservation est entièrement réglée.</p>';
+      html += `<h4>${t('Règlement')}</h4><p class="sub">${t('Cette réservation est entièrement réglée.')}</p>`;
     } else if (booking.status === 'cancelled') {
-      html += '<h4>Réservation annulée</h4><p class="sub">Aucun règlement ne peut plus être enregistré.</p>';
+      html += `<h4>${t('Réservation annulée')}</h4><p class="sub">${t('Aucun règlement ne peut plus être enregistré.')}</p>`;
     }
     if (booking.status !== 'cancelled') {
       html += `<hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
-        <h4>Annuler la réservation</h4>
-        <form data-submit="cancel-ask" novalidate><label class="field"><span>Motif (facultatif)</span><input id="cancel-reason" autocomplete="off" maxlength="200" value="${esc(draft.reason || '')}" placeholder="demande du client, doublon"></label>
-        <button type="submit" class="btn danger">Annuler cette réservation</button></form>`;
+        <h4>${t('Annuler la réservation')}</h4>
+        <form data-submit="cancel-ask" novalidate><label class="field"><span>${t('Motif (facultatif)')}</span><input id="cancel-reason" autocomplete="off" maxlength="200" value="${esc(draft.reason || '')}" placeholder="${t('demande du client, doublon')}"></label>
+        <button type="submit" class="btn danger">${t('Annuler cette réservation')}</button></form>`;
     }
     box.innerHTML = html;
   }
@@ -988,66 +1402,90 @@ class LilikaAdmin extends HTMLElement {
   _renderTrips() {
     const trips = this._trips || [];
     if (!trips.length) {
-      this._content.innerHTML = '<div class="state">Aucun séjour.</div>';
+      this._content.innerHTML = `<div class="state">${esc(this._t('Aucun séjour.'))}</div>`;
       return;
     }
+    const t = (key, values) => esc(this._t(key, values));
     this._content.innerHTML = `<div class="panel">${trips
       .map((trip) => {
         const open = this._waitlists[trip._id];
         const waitingRows = Array.isArray(open) ? open : null;
+        const notified = trip.waitlistNotified ? `(${esc(this._plural(trip.waitlistNotified, 'prévenue', 'prévenues'))})` : '';
         return `<div class="trip">
-          <div><h4>${esc(trip.title)}${trip.published ? '' : '<span class="tag">Masqué</span>'}${trip.isPast ? '<span class="tag">Passé</span>' : ''}</h4><p class="sub">${esc(trip.dates)}</p>
+          <div><h4>${esc(trip.title)}${trip.published ? '' : `<span class="tag">${t('Masqué')}</span>`}${trip.isPast ? `<span class="tag">${t('Passé')}</span>` : ''}</h4><p class="sub">${esc(this._range(trip.startDate, trip.endDate))}</p>
             <div class="acts">
-              <button type="button" class="btn secondary small" data-action="trip-bookings" data-trip="${esc(trip._id)}">Voir les inscriptions</button>
-              <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-trip="${esc(trip._id)}">Participants (CSV)</button>
-              <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-trip="${esc(trip._id)}">Assurés (CSV)</button></div></div>
-          <div><h4>Places</h4>
-            ${this._kv('Libres', `<strong>${trip.placesLeft}</strong> sur ${trip.totalPlaces}`)}
-            ${this._kv('Réservées en ligne', trip.bookedPlaces)}
-            ${this._kv('Prises hors site', trip.manualPlaces)}</div>
-          <div><h4>Inscriptions</h4>
-            ${this._kv('En attente de règlement', trip.pending)}
-            ${this._kv('Acompte reçu', trip.depositPaid)}
-            ${this._kv('Réglées', trip.paid)}
-            ${this._kv('Liste d\'attente', `<button type="button" class="link" data-action="waitlist" data-trip="${esc(trip._id)}" aria-expanded="${Boolean(open)}">${trip.waitlist} ${trip.waitlistNotified ? '(' + trip.waitlistNotified + ' prévenue' + (trip.waitlistNotified > 1 ? 's' : '') + ')' : ''}</button>`)}</div>
-          ${open === 'loading' ? '<div class="waitbox"><span class="spinner"></span>Chargement…</div>' : ''}
+              <button type="button" class="btn secondary small" data-action="trip-bookings" data-trip="${esc(trip._id)}">${t('Voir les inscriptions')}</button>
+              <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-trip="${esc(trip._id)}">${t('Participants (CSV)')}</button>
+              <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-trip="${esc(trip._id)}">${t('Assurés (CSV)')}</button></div></div>
+          <div><h4>${t('Places')}</h4>
+            ${this._kv(this._t('Libres'), this._tx('{left} sur {total}', { left: `<strong>${trip.placesLeft}</strong>`, total: trip.totalPlaces }))}
+            ${this._kv(this._t('Réservées en ligne'), trip.bookedPlaces)}
+            ${this._kv(this._t('Prises hors site'), trip.manualPlaces)}</div>
+          <div><h4>${t('Inscriptions')}</h4>
+            ${this._kv(this._t('En attente de règlement'), trip.pending)}
+            ${this._kv(this._t('Acompte reçu'), trip.depositPaid)}
+            ${this._kv(this._t('Réglées'), trip.paid)}
+            ${this._kv(this._t("Liste d'attente"), `<button type="button" class="link" data-action="waitlist" data-trip="${esc(trip._id)}" aria-expanded="${Boolean(open)}">${trip.waitlist} ${notified}</button>`)}</div>
+          ${open === 'loading' ? `<div class="waitbox"><span class="spinner"></span>${t('Chargement…')}</div>` : ''}
           ${waitingRows ? `<div class="waitbox">${
             waitingRows.length
-              ? `<table><thead><tr><th>Nom</th><th>E-mail</th><th>Téléphone</th><th>Depuis le</th><th>Prévenue le</th></tr></thead><tbody>${waitingRows
-                  .map((row) => `<tr><td>${esc(row.name)}</td><td>${esc(row.email)}</td><td>${esc(row.phone)}</td><td>${esc(row.sinceText)}</td><td>${esc(row.notifiedText)}</td></tr>`)
+              ? `<table><thead><tr><th>${t('Nom')}</th><th>${t('E-mail')}</th><th>${t('Téléphone')}</th><th>${t('Depuis le')}</th><th>${t('Prévenue le')}</th></tr></thead><tbody>${waitingRows
+                  .map((row) => `<tr><td>${esc(row.name)}</td><td>${esc(row.email)}</td><td>${esc(row.phone)}</td><td>${esc(this._date(row.since))}</td><td>${esc(this._date(row.notifiedAt))}</td></tr>`)
                   .join('')}</tbody></table>`
-              : 'Personne sur la liste d\'attente.'
+              : t("Personne sur la liste d'attente.")
           }</div>` : ''}
         </div>`;
       })
       .join('')}</div>`;
   }
 
+  // What is in the settings form right now (texts as typed), so a change of language or a failed save keeps it.
+  _formValues() {
+    const read = (id) => {
+      const field = this._root.getElementById(id);
+      return field ? field.value : '';
+    };
+    const values = {
+      depositPercent: read('s-depositPercent'),
+      balanceDaysBefore: read('s-balanceDaysBefore'),
+      holdDays: read('s-holdDays'),
+      maxParticipantsPerBooking: read('s-maxParticipantsPerBooking'),
+      enabledMethods: [...this._root.querySelectorAll('input[name=method]:checked')].map((input) => input.value)
+    };
+    this._settings.methods.forEach((method) => {
+      values[method.instructionsKey] = read(`s-${method.instructionsKey}`);
+    });
+    return values;
+  }
+
   _renderSettings() {
-    const { values, methods, ribUrl } = this._settings;
+    const { values: saved, methods, ribUrl } = this._settings;
+    const values = this._settingsDraft || saved;
+    const t = (key, extra) => esc(this._t(key, extra));
     const number = (key, label, hint, min, max, step = 1) =>
-      `<label class="field"><span>${esc(label)}</span><input id="s-${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(values[key])}"><small>${esc(hint)}</small></label>`;
-    this._content.innerHTML = `<div class="panel"><h3 style="margin-bottom:16px">Paramètres</h3>
+      `<label class="field"><span>${t(label)}</span><input id="s-${key}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${esc(values[key])}"><small>${t(hint)}</small></label>`;
+    const link = safeHref(ribUrl) ? `<a href="${esc(safeHref(ribUrl))}" target="_blank" rel="noopener">${t('voir le fichier')}</a>` : '';
+    this._content.innerHTML = `<div class="panel"><h3 style="margin-bottom:16px">${t('Paramètres')}</h3>
       <form data-submit="save-settings" novalidate>
         <div class="form-row" style="grid-template-columns:repeat(4,minmax(0,1fr))">
-          ${number('depositPercent', 'Acompte (%)', 'Part payée à l\'inscription', 1, 100, 'any')}
+          ${number('depositPercent', 'Acompte (%)', "Part payée à l'inscription", 1, 100, 'any')}
           ${number('balanceDaysBefore', 'Solde (jours avant le départ)', 'Date limite du solde', 0, 365)}
           ${number('holdDays', 'Place gardée (jours)', 'Pour un règlement hors ligne', 1, 60)}
           ${number('maxParticipantsPerBooking', 'Participants par réservation', 'Maximum', 1, 50)}</div>
-        <h4 style="margin-top:8px">Moyens de règlement proposés</h4>
+        <h4 style="margin-top:8px">${t('Moyens de règlement proposés')}</h4>
         <div class="checks">${methods
-          .map((m) => `<label><input type="checkbox" name="method" value="${esc(m.value)}"${values.enabledMethods.includes(m.value) ? ' checked' : ''}>${esc(METHOD_FIELD_LABELS[m.value] || m.label)}</label>`)
+          .map((m) => `<label><input type="checkbox" name="method" value="${esc(m.value)}"${values.enabledMethods.includes(m.value) ? ' checked' : ''}>${esc(this._methodLabel(m.value, m.label))}</label>`)
           .join('')}</div>
-        <h4>Informations de règlement montrées au client</h4>
-        <p class="sub" style="margin-bottom:12px">Ce texte apparaît sur la page de réservation et dans l'e-mail. Laissez vide pour afficher « Lilika vous communique très prochainement les informations de règlement ».</p>
+        <h4>${t('Informations de règlement montrées au client')}</h4>
+        <p class="sub" style="margin-bottom:12px">${t("Ce texte apparaît sur la page de réservation et dans l'e-mail. Laissez vide pour afficher « Lilika vous communique très prochainement les informations de règlement ».")}</p>
         ${methods
           .map(
-            (m) => `<label class="field"><span>${esc(METHOD_FIELD_LABELS[m.value] || m.label)}</span><textarea id="s-${esc(m.instructionsKey)}" maxlength="1000">${esc(values[m.instructionsKey] || '')}</textarea>${
-              m.value === 'transfer' ? `<small>${safeHref(ribUrl) ? `RIB à télécharger : <a href="${esc(safeHref(ribUrl))}" target="_blank" rel="noopener">voir le fichier</a>` : 'Le RIB (PDF) s\'ajoute dans le champ « ribPdf » des paramètres du site.'}</small>` : ''
+            (m) => `<label class="field"><span>${esc(this._methodLabel(m.value, m.label))}</span><textarea id="s-${esc(m.instructionsKey)}" maxlength="1000">${esc(values[m.instructionsKey] || '')}</textarea>${
+              m.value === 'transfer' ? `<small>${link ? this._tx('RIB à télécharger : {link}', { link }) : t("Le RIB (PDF) s'ajoute dans le champ « ribPdf » des paramètres du site.")}</small>` : ''
             }</label>`
           )
           .join('')}
-        <button type="submit" class="btn" id="saveButton">Enregistrer les paramètres</button>
+        <button type="submit" class="btn" id="saveButton">${t('Enregistrer les paramètres')}</button>
       </form></div>`;
   }
 }
