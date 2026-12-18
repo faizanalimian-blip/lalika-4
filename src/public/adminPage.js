@@ -1,13 +1,19 @@
 import {
   adminCancelBooking,
+  adminDeleteInsurance,
+  adminDeleteTrip,
   adminExportCsv,
   adminGetBooking,
   adminGetSettings,
+  adminGetTrip,
   adminListBookings,
+  adminListInsurances,
   adminListTrips,
   adminListWaitlist,
   adminRecordPayment,
-  adminSaveSettings
+  adminSaveInsurance,
+  adminSaveSettings,
+  adminSaveTrip
 } from 'backend/admin.web';
 
 // Bridge between the dashboard page and the custom element <lilika-admin>
@@ -45,7 +51,13 @@ const ACTIONS = {
   listWaitlist: ({ tripId }) => adminListWaitlist(tripId),
   exportCsv: (payload) => adminExportCsv(payload),
   getSettings: () => adminGetSettings(),
-  saveSettings: (values) => adminSaveSettings(values)
+  saveSettings: (values) => adminSaveSettings(values),
+  getTrip: ({ id }) => adminGetTrip(id),
+  saveTrip: (trip) => adminSaveTrip(trip),
+  deleteTrip: ({ id }) => adminDeleteTrip(id),
+  listInsurances: () => adminListInsurances(),
+  saveInsurance: (insurance) => adminSaveInsurance(insurance),
+  deleteInsurance: ({ id }) => adminDeleteInsurance(id)
 };
 
 // The element is found by its ID. If the ID is different, the only custom element of the page is used.

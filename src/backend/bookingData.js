@@ -10,6 +10,18 @@ export const WAITLIST = 'Waitlist';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Every row of a query, 1000 at a time. */
+export async function fetchAll(makeQuery) {
+  const rows = [];
+  for (let skip = 0; ; skip += 1000) {
+    const { items } = await makeQuery().skip(skip).limit(1000).find({ suppressAuth: true });
+    rows.push(...items);
+    if (items.length < 1000) {
+      return rows;
+    }
+  }
+}
+
 /** One row by id, or null. */
 export async function getRow(collection, id) {
   if (!id) {

@@ -42,6 +42,7 @@ const STATUS_CLASS = { pending_payment: 's-wait', deposit_paid: 's-dep', paid: '
 const TABS = [
   ['bookings', 'Inscriptions'],
   ['trips', 'Séjours'],
+  ['insurances', 'Assurances'],
   ['settings', 'Paramètres']
 ];
 // How many bookings one page of the list shows (the first number is also the smallest list that gets a pager).
@@ -141,6 +142,128 @@ const EN = {
   'Suivant': 'Next',
   'Page {page}': 'Page {page}',
   'Page {page} sur {pages}': 'Page {page} of {pages}',
+  'Assurances': 'Insurance',
+  'Ajouter un séjour': 'Add a trip',
+  'Nouveau séjour': 'New trip',
+  '← Retour aux séjours': '← Back to trips',
+  'Le séjour': 'The trip',
+  'Titre du séjour': 'Trip title',
+  'Activité': 'Activity',
+  'Niveau': 'Level',
+  'Format': 'Format',
+  'Texte affiché sur la carte du séjour.': 'Text shown on the trip card.',
+  'Par exemple : En étoile, Itinérance.': 'For example: "En étoile" (day walks from one base), "Itinérance" (moving on each day).',
+  'Dates et lieu': 'Dates and place',
+  'Date de début': 'Start date',
+  'Date de fin': 'End date',
+  "Laissez vide pour un séjour d'un seul jour.": 'Leave empty for a one day trip.',
+  'Lieu': 'Place',
+  'Hébergement': 'Accommodation',
+  'Accompagnateur-trice': 'Guide',
+  'Places au total': 'Total places',
+  'Places prises hors site': 'Places taken outside the site',
+  "Inscriptions faites ailleurs (ancien système, place de l'accompagnateur...).": "Bookings made elsewhere (old system, the guide's place...).",
+  'libre': 'free',
+  'libres': 'free',
+  'Formules et prix': 'Options and prices',
+  'Une formule est un prix par personne (par exemple « 2 jours » ou « 3 jours »). Le client en choisit une pour réserver.': 'An option is a price per person (for example "2 days" or "3 days"). The customer picks one to book.',
+  'Ajouter une formule': 'Add an option',
+  'Nom de la formule': 'Option name',
+  'Prix par personne (€)': 'Price per person (€)',
+  'Acompte (€, facultatif)': 'Deposit (€, optional)',
+  'selon les paramètres': 'from the settings',
+  'Monter la formule {n}': 'Move option {n} up',
+  'Descendre la formule {n}': 'Move option {n} down',
+  'Retirer la formule {n}': 'Remove option {n}',
+  'Retirer': 'Remove',
+  'Déjà réservée : elle ne peut pas être retirée.': 'Already booked: it cannot be removed.',
+  'Aucune formule. Sans formule, le séjour ne peut pas être visible sur le site.': 'No option. Without an option the trip cannot be visible on the site.',
+  'Photo et description': 'Photo and description',
+  'Photo du séjour (adresse)': 'Trip photo (address)',
+  'Ajoutez la photo dans le gestionnaire de médias Wix, copiez son adresse (https://static.wixstatic.com/...) et collez-la ici.': 'Add the photo in the Wix media manager, copy its address (https://static.wixstatic.com/...) and paste it here.',
+  'Description (facultatif)': 'Description (optional)',
+  "Page d'information (adresse)": 'Information page (address)',
+  "Page du site avec la fiche technique, les assurances et les conditions. Laissez vide s'il n'y en a pas.": 'Page of the site with the technical sheet, the insurance and the terms. Leave empty if there is none.',
+  "Filtres de la page d'accueil (facultatif)": 'Home page filters (optional)',
+  "Ces choix servent aux listes déroulantes de la page des séjours. Cochez ce qui s'applique à ce séjour.": 'These choices feed the dropdowns of the trips page. Tick what applies to this trip.',
+  'Autres valeurs (séparées par des virgules)': 'Other values (separated by commas)',
+  'Période': 'Period',
+  'Durée': 'Duration',
+  'Visibilité': 'Visibility',
+  'Visible sur le site': 'Visible on the site',
+  'Décochez pour masquer le séjour sans le supprimer.': 'Untick to hide the trip without deleting it.',
+  'Adresse du séjour': 'Trip address',
+  'Lettres minuscules, chiffres et tirets. Elle ne pourra plus changer : le lien de réservation en dépend.': 'Lowercase letters, digits and dashes. It can no longer change: the booking link depends on it.',
+  'Ce séjour a déjà {count}. Les montants et les dates déjà calculés pour ces inscriptions ne changent pas.': 'This trip already has {count}. The amounts and dates already worked out for these bookings do not change.',
+  'Créer le séjour': 'Create the trip',
+  'Enregistrer le séjour': 'Save the trip',
+  "Créer l'assurance": 'Create the insurance',
+  "Enregistrer l'assurance": 'Save the insurance',
+  'Supprimer ce séjour': 'Delete this trip',
+  'Supprimer cette assurance': 'Delete this insurance',
+  "Ce séjour a des inscriptions ou une liste d'attente : il ne peut pas être supprimé. Pour le retirer du site, décochez « Visible sur le site ».": 'This trip has bookings or a waiting list: it cannot be deleted. To take it off the site, untick "Visible on the site".',
+  'Supprimer définitivement « {name} » et ses formules ? Cette action est impossible à annuler.': 'Permanently delete "{name}" and its options? This cannot be undone.',
+  'Supprimer définitivement « {name} » ? Les inscriptions déjà faites gardent leur assurance.': 'Permanently delete "{name}"? Bookings already made keep their insurance.',
+  'Oui, supprimer': 'Yes, delete',
+  'Non, garder': 'No, keep it',
+  'Modifications non enregistrées': 'Unsaved changes',
+  'Vous avez des modifications non enregistrées. Quitter sans enregistrer ?': 'You have unsaved changes. Leave without saving?',
+  'Quitter sans enregistrer': 'Leave without saving',
+  'Continuer à modifier': 'Keep editing',
+  'Séjour créé.': 'Trip created.',
+  'Séjour enregistré.': 'Trip saved.',
+  'Séjour supprimé.': 'Trip deleted.',
+  'Assurance créée.': 'Insurance created.',
+  'Assurance enregistrée.': 'Insurance saved.',
+  'Assurance supprimée.': 'Insurance deleted.',
+  '← Retour aux assurances': '← Back to insurance',
+  'Nouvelle assurance': 'New insurance',
+  "Nom de l'assurance": 'Insurance name',
+  'Montrée au client sous le nom, avec le lien vers la fiche PDF.': 'Shown to the customer under the name, with the link to the PDF sheet.',
+  'Type de tarif': 'Price type',
+  'Pourcentage du prix du séjour': 'Percentage of the trip price',
+  'Montant fixe par personne': 'Fixed amount per person',
+  'Pourcentage (%)': 'Percentage (%)',
+  'Montant par personne (€)': 'Amount per person (€)',
+  "Ordre d'affichage": 'Display order',
+  'Les plus petits numéros viennent en premier.': 'The smallest numbers come first.',
+  'Fiche PDF (adresse)': 'PDF sheet (address)',
+  'Ajoutez le PDF dans le gestionnaire de médias Wix, copiez son adresse (https://www.lilika.fr/_files/ugd/...) et collez-la ici. Le client voit le lien « Voir les garanties ».': 'Add the PDF in the Wix media manager, copy its address (https://www.lilika.fr/_files/ugd/...) and paste it here. The customer sees a "Voir les garanties" link.',
+  'Proposée aux clients': 'Offered to customers',
+  'Décochez pour la retirer de la page de réservation sans la supprimer.': 'Untick to remove it from the booking page without deleting it.',
+  'Les assurances proposées aux clients à la réservation. Le prix se calcule sur le total du séjour (pourcentage) ou par personne (montant fixe).': 'The insurance offered to customers when they book. The price is worked out on the trip total (percentage) or per person (fixed amount).',
+  'Ajouter une assurance': 'Add an insurance',
+  'Aucune assurance.': 'No insurance.',
+  'Désactivée': 'Switched off',
+  'Voir la fiche (PDF)': 'View the sheet (PDF)',
+  'Aucune fiche PDF': 'No PDF sheet',
+  '{rate} du prix du séjour': '{rate} of the trip price',
+  '{amount} par personne': '{amount} per person',
+  'Titre': 'Title',
+  'Ordre': 'Order',
+  'Filtre niveau': 'Level filter',
+  'Filtre période': 'Period filter',
+  'Filtre durée': 'Duration filter',
+  'Filtre activité': 'Activity filter',
+  // Trips and insurances: the messages of backend/catalog.js and backend/catalogStore.js
+  "Photo : collez l'adresse d'une image du gestionnaire de médias Wix (https://static.wixstatic.com/...).": 'Photo: paste the address of an image from the Wix media manager (https://static.wixstatic.com/...).',
+  "Fiche PDF : collez l'adresse d'un fichier PDF du gestionnaire de médias Wix (https://www.lilika.fr/_files/ugd/...).": 'PDF sheet: paste the address of a PDF file from the Wix media manager (https://www.lilika.fr/_files/ugd/...).',
+  'Adresse du séjour : lettres minuscules, chiffres et tirets seulement (60 caractères au plus).': 'Trip address: lowercase letters, digits and dashes only (60 characters at most).',
+  'Date de début : choisissez un jour valide.': 'Start date: choose a valid day.',
+  'Date de fin : choisissez un jour valide.': 'End date: choose a valid day.',
+  'La date de fin ne peut pas être avant la date de début.': 'The end date cannot be before the start date.',
+  "Page d'information : adresse web complète (https://...).": 'Information page: a complete web address (https://...).',
+  'Ajoutez au moins une formule (un prix) avant de rendre le séjour visible.': 'Add at least one option (a price) before making the trip visible.',
+  'Type : pourcentage du prix ou montant fixe par personne.': 'Type: percentage of the price or fixed amount per person.',
+  'Pourcentage : un nombre supérieur à 0 et au plus 100.': 'Percentage: a number above 0 and at most 100.',
+  'Montant par personne : un nombre supérieur à 0.': 'Amount per person: a number above 0.',
+  'Séjour introuvable.': 'Trip not found.',
+  'Assurance introuvable.': 'Insurance not found.',
+  'Cette adresse est déjà utilisée par un autre séjour.': 'This address is already used by another trip.',
+  'Formule introuvable : rechargez la page et recommencez.': 'Option not found: reload the page and try again.',
+  "Le séjour est créé, mais ses formules n'ont pas pu être enregistrées. Il reste masqué : ouvrez-le pour terminer.": 'The trip is created, but its options could not be saved. It stays hidden: open it to finish.',
+  "Ce séjour a des inscriptions ou une liste d'attente : il ne peut pas être supprimé. Masquez-le plutôt.": 'This trip has bookings or a waiting list: it cannot be deleted. Hide it instead.',
+  'Une autre assurance porte déjà ce nom.': 'Another insurance already has this name.',
 
   // one booking
   '← Retour aux inscriptions': '← Back to bookings',
@@ -261,6 +384,16 @@ const EN = {
 
 // Server messages that carry a number or a name: [pattern, how to write it in English].
 const EN_ERRORS = [
+  [/^(.+) : obligatoire \((\d+) caractères au plus\)\.$/, (m, translate) => `${translate(m[1])}: required (${m[2]} characters at most).`],
+  [/^(.+) : (\d+) caractères au plus\.$/, (m, translate) => `${translate(m[1])}: ${m[2]} characters at most.`],
+  [/^(.+) : (\d+) valeurs au plus, (\d+) caractères chacune\.$/, (m, translate) => `${translate(m[1])}: ${m[2]} values at most, ${m[3]} characters each.`],
+  [/^Formules : (\d+) au plus\.$/, (m) => `Options: ${m[1]} at most.`],
+  [/^Formule (\d+) : donnez un nom \((\d+) caractères au plus\)\.$/, (m) => `Option ${m[1]}: give it a name (${m[2]} characters at most).`],
+  [/^Formule (\d+) : le prix doit être un nombre supérieur à 0\.$/, (m) => `Option ${m[1]}: the price must be a number above 0.`],
+  [/^Formule (\d+) : l'acompte doit être un nombre supérieur à 0 et inférieur au prix\.$/, (m) => `Option ${m[1]}: the deposit must be a number above 0 and below the price.`],
+  [/^Formule (\d+) : ce nom est déjà utilisé par une autre formule\.$/, (m) => `Option ${m[1]}: this name is already used by another option.`],
+  [/^Le nombre de places ne peut pas être inférieur aux places déjà prises \((\d+)\)\.$/, (m) => `The number of places cannot be lower than the places already taken (${m[1]}).`],
+  [/^Une formule déjà réservée ne peut pas être retirée : « (.+) »\.$/, (m) => `An option that was booked cannot be removed: "${m[1]}".`],
   [/^Le montant dépasse ce qu'il reste à régler \((.+) €\)\.$/, (m) => `The amount is more than what is left to pay (€${m[1].replace(',', '.')}).`],
   [/^(.+) : un nombre entier entre (\d+) et (\d+)\.$/, (m, translate) => `${translate(m[1])}: a whole number between ${m[2]} and ${m[3]}.`]
 ];
@@ -339,6 +472,41 @@ function money(lang, amount) {
 
 // French says "0 participant, 1 participant, 2 participants"; English says "0 participants, 1 participant".
 const isMany = (lang, count) => (lang === 'en' ? count !== 1 : count > 1);
+
+// The four lists that feed the dropdowns of the trips page (Trips.filterLevel ...): [field, label].
+const FILTER_FIELDS = [
+  ['filterLevel', 'Niveau'],
+  ['filterWhen', 'Période'],
+  ['filterDuration', 'Durée'],
+  ['filterActivity', 'Activité']
+];
+
+// "Raquette à Issarbe" -> "raquette-a-issarbe" (the address of a new trip; the server checks it again).
+function slugify(title) {
+  return String(title || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+}
+
+// 1.25 -> "1,25" in French, "1.25" in English.
+function decimalText(lang, value) {
+  const text = String(Math.round((Number(value) || 0) * 100) / 100);
+  return lang === 'fr' ? text.replace('.', ',') : text;
+}
+
+// How an insurance is priced: "4,25 % du prix du séjour" / "€12 per person".
+function rateText(lang, insurance) {
+  if (insurance.type === 'fixed') {
+    return translate(lang, '{amount} par personne', { amount: money(lang, insurance.value) });
+  }
+  const rate = lang === 'fr' ? `${decimalText(lang, insurance.value)}\u00A0%` : `${decimalText(lang, insurance.value)}%`;
+  return translate(lang, '{rate} du prix du séjour', { rate });
+}
 
 // The page buttons to show: all of them up to 7 pages, else the first, the last and the neighbours of
 // the current page, with "…" where pages are left out (never for a single page: that one is shown).
@@ -531,7 +699,24 @@ small { color: var(--muted); }
 .waitbox table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .waitbox th, .waitbox td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 
+.ins { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.ins + .ins { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.opt { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 0 12px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 2px; margin-bottom: 10px; }
+.opt-acts { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 24px; }
+.opt-note { grid-column: 1 / -1; margin: -4px 0 8px; }
+.photo { margin: -4px 0 14px; }
+.photo:empty { display: none; }
+.photo img { display: block; max-width: 280px; max-height: 180px; border-radius: 8px; object-fit: cover; background: #EEE; }
+.more { margin-bottom: 16px; }
+.more summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.more summary:focus-visible { outline: 3px solid rgba(219, 116, 20, 0.45); outline-offset: 2px; }
+.filter { border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px 4px; margin: 0 0 12px; min-width: 0; }
+.filter legend { font-weight: 700; padding: 0 6px; }
+code { background: #F3F3F3; padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+
 @media (max-width: 900px) {
+  .ins, .opt { grid-template-columns: minmax(0, 1fr); }
+  .opt-acts { padding-top: 0; margin-bottom: 8px; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .row { grid-template-columns: minmax(0, 1fr) auto; }
   .row .c-trip, .row .c-client, .row .money { grid-column: 1 / -1; text-align: left; }
@@ -548,7 +733,10 @@ small { color: var(--muted); }
   .panel { padding: 16px; }
   .btn { width: 100%; }
   .btn.small, .tab { width: auto; }
-  .tab { padding: 12px 12px; }
+  /* Four tabs do not fit in one row on a phone: two rows of two, so nothing ever scrolls. */
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; overflow: visible; box-shadow: none; }
+  .tab { padding: 12px 8px; text-align: center; white-space: normal; border-bottom-color: var(--line); }
+  .tab[aria-selected=true] { border-bottom-color: var(--orange); }
   .pager { flex-direction: column; align-items: stretch; }
   .pages { justify-content: space-between; }
   .pg-num, .pg-gap { display: none; }
@@ -588,6 +776,9 @@ class LilikaAdmin extends HTMLElement {
     // What was typed in the payment and cancel forms, kept when Caroline goes back from the confirmation.
     this._draft = {};
     this._settingsDraft = null;
+    this._insurances = null;
+    // The trip or insurance form that is open: { kind, draft, meta, initial, confirmDelete, confirmLeave }.
+    this._editor = null;
     this._lang = readLanguage();
     this._busy = false;
     this._loadError = '';
@@ -647,8 +838,12 @@ class LilikaAdmin extends HTMLElement {
         this._act(target.dataset.action, target);
       }
     });
-    this._root.addEventListener('change', (event) => this._onFilter(event.target));
+    this._root.addEventListener('change', (event) => {
+      this._onFilter(event.target);
+      this._onEditorInput(event.target);
+    });
     this._root.addEventListener('input', (event) => {
+      this._onEditorInput(event.target);
       if (event.target.id === 'f-search') {
         clearTimeout(this._searchTimer);
         this._searchTimer = setTimeout(() => this._onFilter(event.target), 200);
@@ -669,7 +864,7 @@ class LilikaAdmin extends HTMLElement {
 
   // Used by the browser test: the texts and writers of this file.
   static get i18n() {
-    return { EN, STATUSES, TABS, METHOD_FIELD_LABELS, DEFAULT_ERROR, TIMEOUT_ERROR, serverText, translate, money, longDate, dateRange, isMany, pageNumbers, PAGE_SIZES };
+    return { EN, STATUSES, TABS, METHOD_FIELD_LABELS, DEFAULT_ERROR, TIMEOUT_ERROR, serverText, translate, money, longDate, dateRange, isMany, pageNumbers, PAGE_SIZES, FILTER_FIELDS, slugify, rateText };
   }
 
   _t(key, values) {
@@ -1028,12 +1223,78 @@ class LilikaAdmin extends HTMLElement {
       case 'save-settings':
         this._saveSettings();
         break;
+      case 'trip-new':
+        this._openTripEditor('');
+        break;
+      case 'trip-edit':
+        this._openTripEditor(target.dataset.id);
+        break;
+      case 'ins-new':
+        this._openInsuranceEditor('');
+        break;
+      case 'ins-edit':
+        this._openInsuranceEditor(target.dataset.id);
+        break;
+      case 'trip-save':
+      case 'ins-save':
+        this._saveEditor();
+        break;
+      case 'trip-delete-ask':
+      case 'ins-delete-ask':
+        if (this._editor) {
+          this._editor.confirmDelete = true;
+          this._renderEditorActions();
+        }
+        break;
+      case 'delete-back':
+        if (this._editor) {
+          this._editor.confirmDelete = false;
+          this._renderEditorActions();
+        }
+        break;
+      case 'trip-delete-do':
+      case 'ins-delete-do':
+        this._deleteEditor();
+        break;
+      case 'editor-back':
+        this._guardEditor(() => {
+          this._say('', '');
+          this._renderContent();
+        });
+        break;
+      case 'leave-do': {
+        const next = this._editor && this._editor.confirmLeave;
+        this._editor = null;
+        if (next) {
+          next();
+        }
+        break;
+      }
+      case 'leave-stay':
+        if (this._editor) {
+          this._editor.confirmLeave = null;
+          this._renderLeave();
+        }
+        break;
+      case 'opt-add':
+      case 'opt-remove':
+      case 'opt-up':
+      case 'opt-down':
+        if (this._editor) {
+          this._changeOptions(action, Number(target.dataset.i));
+        }
+        break;
       default:
         break;
     }
   }
 
   _switchTab(tab) {
+    // A form with changes that were not saved asks before it is left.
+    if (this._editor) {
+      this._guardEditor(() => this._switchTab(tab));
+      return;
+    }
     this._tab = tab;
     this._settingsDraft = null;
     this._detailId = null;
@@ -1045,6 +1306,11 @@ class LilikaAdmin extends HTMLElement {
       this._loadSettings();
     } else if (tab === 'trips') {
       this._loadTrips();
+    } else if (tab === 'insurances') {
+      if (!this._insurances) {
+        this._content.innerHTML = this._loadingHtml();
+      }
+      this._loadInsurances();
     } else if (tab === 'bookings' && !this._bookings) {
       this._loadBookings();
     } else {
@@ -1053,6 +1319,9 @@ class LilikaAdmin extends HTMLElement {
   }
 
   _refresh() {
+    if (this._editor) {
+      return;
+    }
     this._say('', '');
     if (this._detailId) {
       this._openBooking(this._detailId);
@@ -1060,6 +1329,8 @@ class LilikaAdmin extends HTMLElement {
       this._loadSettings();
     } else if (this._tab === 'trips') {
       this._loadTrips();
+    } else if (this._tab === 'insurances') {
+      this._loadInsurances();
     } else {
       this._loadBookings();
     }
@@ -1256,6 +1527,481 @@ class LilikaAdmin extends HTMLElement {
     this._renderContent();
   }
 
+  // ---------- trips and insurances: add, change, hide, delete ----------
+
+  _tripDraft(trip) {
+    const draft = {
+      _id: trip._id,
+      title: trip.title,
+      slug: trip.slug,
+      activity: trip.activity,
+      level: trip.level,
+      format: trip.format,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      location: trip.location,
+      lodging: trip.lodging,
+      guideName: trip.guideName,
+      description: trip.description,
+      // The address of the picture as people know it; saving it unchanged keeps the picture as it is.
+      image: trip.imageUrl || trip.image || '',
+      totalPlaces: String(trip.totalPlaces),
+      manualPlacesTaken: String(trip.manualPlacesTaken),
+      published: trip.published,
+      detailPageUrl: trip.detailPageUrl,
+      options: trip.options.map((option) => ({
+        _id: option._id,
+        label: option.label,
+        price: String(option.price),
+        depositAmount: option.depositAmount === '' ? '' : String(option.depositAmount),
+        booked: option.booked
+      }))
+    };
+    FILTER_FIELDS.forEach(([key]) => {
+      draft[key] = [...trip[key]];
+      draft[`${key}Extra`] = '';
+    });
+    return draft;
+  }
+
+  _insuranceDraft(insurance) {
+    return {
+      _id: insurance._id,
+      name: insurance.name,
+      description: insurance.description,
+      type: insurance.type,
+      value: String(insurance.value),
+      infoPdf: insurance.infoPdfUrl,
+      sortOrder: insurance.sortOrder === null ? '' : String(insurance.sortOrder),
+      active: insurance.active
+    };
+  }
+
+  _openEditor(kind, draft, meta) {
+    this._editor = { kind, draft, meta, initial: JSON.stringify(draft), confirmDelete: false, confirmLeave: null };
+    this._renderContent();
+    this._focusHeading();
+  }
+
+  async _openTripEditor(id) {
+    if (this._busy) {
+      return;
+    }
+    this._say('', '');
+    this._content.innerHTML = this._loadingHtml();
+    try {
+      const { trip, choices } = await this._rpc('getTrip', { id });
+      this._openEditor('trip', this._tripDraft(trip), { trip, choices, slugTouched: false });
+    } catch (error) {
+      this._say('error', this._errorText(error));
+      this._renderContent();
+    }
+  }
+
+  _openInsuranceEditor(id) {
+    const insurance = id
+      ? (this._insurances || []).find((item) => item._id === id)
+      : { _id: '', name: '', description: '', type: 'percent', value: '', infoPdfUrl: '', sortOrder: null, active: true };
+    if (!insurance) {
+      return;
+    }
+    this._say('', '');
+    this._openEditor('insurance', this._insuranceDraft(insurance), { insurance });
+  }
+
+  // Leaving the form (another tab, the back button): unsaved changes ask first.
+  _guardEditor(next) {
+    const editor = this._editor;
+    if (!editor || JSON.stringify(editor.draft) === editor.initial) {
+      this._editor = null;
+      next();
+      return;
+    }
+    editor.confirmLeave = next;
+    this._renderLeave();
+  }
+
+  _renderLeave() {
+    const box = this._root.getElementById('editor-leave');
+    const editor = this._editor;
+    if (!box || !editor) {
+      return;
+    }
+    if (!editor.confirmLeave) {
+      box.innerHTML = '';
+      return;
+    }
+    const t = (key) => esc(this._t(key));
+    box.innerHTML = `<div class="confirm" role="alertdialog" aria-label="${t('Modifications non enregistrées')}"><p>${t('Vous avez des modifications non enregistrées. Quitter sans enregistrer ?')}</p>
+      <div class="btns"><button type="button" class="btn danger" data-action="leave-do">${t('Quitter sans enregistrer')}</button><button type="button" class="btn secondary" data-action="leave-stay">${t('Continuer à modifier')}</button></div></div>`;
+    box.scrollIntoView({ block: 'nearest' });
+    const first = box.querySelector('button');
+    if (first) {
+      first.focus({ preventScroll: true });
+    }
+  }
+
+  // What is typed in a field of the form goes straight into the draft, so nothing is lost when the
+  // language changes or a save is refused.
+  _onEditorInput(field) {
+    const editor = this._editor;
+    const key = field.dataset.f;
+    if (!editor || !key) {
+      return;
+    }
+    const draft = editor.draft;
+    if (field.dataset.o !== undefined) {
+      const option = draft.options[Number(field.dataset.o)];
+      if (option) {
+        option[key] = field.value;
+      }
+      return;
+    }
+    if (field.dataset.list) {
+      const list = draft[field.dataset.list];
+      const at = list.indexOf(field.value);
+      if (field.checked && at < 0) {
+        list.push(field.value);
+      } else if (!field.checked && at >= 0) {
+        list.splice(at, 1);
+      }
+      return;
+    }
+    draft[key] = field.type === 'checkbox' ? field.checked : field.value;
+    if (key === 'title' && editor.kind === 'trip' && !draft._id && !editor.meta.slugTouched) {
+      // A new trip gets its address from its title until the address is typed by hand.
+      draft.slug = slugify(field.value);
+      const slug = this._root.getElementById('e-slug');
+      if (slug) {
+        slug.value = draft.slug;
+      }
+    } else if (key === 'slug') {
+      editor.meta.slugTouched = true;
+    } else if (key === 'image') {
+      this._renderPhoto();
+    } else if (key === 'type' && editor.kind === 'insurance') {
+      this._renderContent();
+      const select = this._root.getElementById('e-type');
+      if (select) {
+        select.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  _renderPhoto() {
+    const box = this._root.getElementById('e-photo');
+    if (!box || !this._editor) {
+      return;
+    }
+    const address = /^https:\/\//i.test(this._editor.draft.image) ? safeHref(this._editor.draft.image) : '';
+    box.innerHTML = address ? `<img src="${esc(address)}" alt="" loading="lazy">` : '';
+  }
+
+  _renderEditor() {
+    if (this._editor.kind === 'trip') {
+      this._renderTripEditor();
+    } else {
+      this._renderInsuranceEditor();
+    }
+    this._renderLeave();
+    this._renderEditorActions();
+    this._renderPhoto();
+  }
+
+  // The buttons under the form: save and delete, or the question before a delete.
+  _renderEditorActions() {
+    const box = this._root.getElementById('editor-actions');
+    const editor = this._editor;
+    if (!box || !editor) {
+      return;
+    }
+    const t = (key, values) => esc(this._t(key, values));
+    const isTrip = editor.kind === 'trip';
+    const draft = editor.draft;
+    const saving = Boolean(this._busy);
+    if (editor.confirmDelete) {
+      const name = esc(isTrip ? draft.title : draft.name);
+      box.innerHTML = `<div class="confirm" role="alertdialog"><p>${
+        isTrip
+          ? this._tx('Supprimer définitivement « {name} » et ses formules ? Cette action est impossible à annuler.', { name: `<strong>${name}</strong>` })
+          : this._tx('Supprimer définitivement « {name} » ? Les inscriptions déjà faites gardent leur assurance.', { name: `<strong>${name}</strong>` })
+      }</p><div class="btns"><button type="button" class="btn danger" data-action="${isTrip ? 'trip-delete-do' : 'ins-delete-do'}"${saving ? ' disabled' : ''}>${t('Oui, supprimer')}</button><button type="button" class="btn secondary" data-action="delete-back">${t('Non, garder')}</button></div></div>`;
+      return;
+    }
+    const isNew = !draft._id;
+    const blocked = isTrip && !isNew && (editor.meta.trip.bookingsCount > 0 || editor.meta.trip.waitlistCount > 0);
+    const saveText = saving ? t('Enregistrement…') : isTrip ? (isNew ? t('Créer le séjour') : t('Enregistrer le séjour')) : isNew ? t("Créer l'assurance") : t("Enregistrer l'assurance");
+    box.innerHTML = `<div class="btns"><button type="submit" class="btn" id="saveButton"${saving ? ' disabled' : ''}>${saveText}</button>${
+      isNew ? '' : `<button type="button" class="btn danger" data-action="${isTrip ? 'trip-delete-ask' : 'ins-delete-ask'}"${blocked || saving ? ' disabled' : ''}>${t(isTrip ? 'Supprimer ce séjour' : 'Supprimer cette assurance')}</button>`
+    }</div>${blocked ? `<p class="sub" style="margin-top:10px">${t("Ce séjour a des inscriptions ou une liste d'attente : il ne peut pas être supprimé. Pour le retirer du site, décochez « Visible sur le site ».")}</p>` : ''}`;
+  }
+
+  _renderTripEditor() {
+    const { draft, meta } = this._editor;
+    const { trip, choices } = meta;
+    const t = (key, values) => esc(this._t(key, values));
+    const isNew = !draft._id;
+    const text = (key, label, extra = '') =>
+      `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"${extra}></label>`;
+    const choice = (key, label, hint) =>
+      `<label class="field"><span>${t(label)}</span><input data-f="${key}" id="e-${key}" list="dl-${key}" value="${esc(draft[key])}" maxlength="80" autocomplete="off"><datalist id="dl-${key}">${choices[key].map((value) => `<option value="${esc(value)}"></option>`).join('')}</datalist>${hint ? `<small>${t(hint)}</small>` : ''}</label>`;
+    const filters = FILTER_FIELDS.map(([key, label]) => {
+      const values = [...new Set([...(choices[key] || []), ...draft[key]])];
+      return `<fieldset class="filter"><legend>${t(label)}</legend><div class="checks">${values
+        .map((value) => `<label><input type="checkbox" data-f="${key}" data-list="${key}" value="${esc(value)}"${draft[key].includes(value) ? ' checked' : ''}>${esc(value)}</label>`)
+        .join('')}</div><label class="field"><span>${t('Autres valeurs (séparées par des virgules)')}</span><input data-f="${key}Extra" value="${esc(draft[`${key}Extra`])}" maxlength="200" autocomplete="off"></label></fieldset>`;
+    }).join('');
+    const booked = trip.bookingsCount > 0 ? `<p class="sub" style="margin-bottom:14px">${this._tx('Ce séjour a déjà {count}. Les montants et les dates déjà calculés pour ces inscriptions ne changent pas.', { count: esc(this._plural(trip.bookingsCount, 'inscription', 'inscriptions')) })}</p>` : '';
+    this._content.innerHTML = `<div id="editor-leave"></div>
+      <button type="button" class="btn secondary small back" data-action="editor-back">${t('← Retour aux séjours')}</button>
+      <form data-submit="trip-save" novalidate><div class="panel">
+        <h3 tabindex="-1" data-focus style="margin-bottom:6px">${esc(draft._id ? draft.title || trip.title : this._t('Nouveau séjour'))}</h3>${booked}
+        <h4>${t('Le séjour')}</h4>
+        <label class="field"><span>${t('Titre du séjour')}</span><input data-f="title" id="e-title" value="${esc(draft.title)}" maxlength="120" autocomplete="off"></label>
+        <div class="form-row">${choice('activity', 'Activité', '')}${choice('level', 'Niveau', 'Texte affiché sur la carte du séjour.')}${choice('format', 'Format', 'Par exemple : En étoile, Itinérance.')}</div>
+        <h4>${t('Dates et lieu')}</h4>
+        <div class="form-row">
+          <label class="field"><span>${t('Date de début')}</span><input type="date" data-f="startDate" id="e-startDate" value="${esc(draft.startDate)}"></label>
+          <label class="field"><span>${t('Date de fin')}</span><input type="date" data-f="endDate" id="e-endDate" value="${esc(draft.endDate)}"><small>${t("Laissez vide pour un séjour d'un seul jour.")}</small></label></div>
+        <div class="form-row">${text('location', 'Lieu')}${text('lodging', 'Hébergement')}${text('guideName', 'Accompagnateur-trice')}</div>
+        <h4>${t('Places')}</h4>
+        <div class="form-row">
+          <label class="field"><span>${t('Places au total')}</span><input data-f="totalPlaces" id="e-totalPlaces" type="number" inputmode="numeric" min="0" max="500" step="1" value="${esc(draft.totalPlaces)}"></label>
+          <label class="field"><span>${t('Places prises hors site')}</span><input data-f="manualPlacesTaken" id="e-manualPlacesTaken" type="number" inputmode="numeric" min="0" max="500" step="1" value="${esc(draft.manualPlacesTaken)}"><small>${t("Inscriptions faites ailleurs (ancien système, place de l'accompagnateur...).")}</small></label>
+          ${isNew ? '' : `<div class="field"><span>${t('Réservées en ligne')}</span><p style="margin:10px 0 0"><strong>${trip.bookedPlaces}</strong> · <strong>${trip.placesLeft}</strong> ${t(isMany(this._lang, trip.placesLeft) ? 'libres' : 'libre')}</p></div>`}</div>
+        <h4>${t('Formules et prix')}</h4>
+        <p class="sub" style="margin-bottom:10px">${t('Une formule est un prix par personne (par exemple « 2 jours » ou « 3 jours »). Le client en choisit une pour réserver.')}</p>
+        <div id="e-options"></div>
+        <button type="button" class="btn secondary small" data-action="opt-add" style="margin-bottom:18px">${t('Ajouter une formule')}</button>
+        <h4>${t('Photo et description')}</h4>
+        <label class="field"><span>${t('Photo du séjour (adresse)')}</span><input data-f="image" id="e-image" value="${esc(draft.image)}" placeholder="https://static.wixstatic.com/media/..." autocomplete="off"><small>${t("Ajoutez la photo dans le gestionnaire de médias Wix, copiez son adresse (https://static.wixstatic.com/...) et collez-la ici.")}</small></label>
+        <div class="photo" id="e-photo"></div>
+        <label class="field"><span>${t('Description (facultatif)')}</span><textarea data-f="description" id="e-description" maxlength="5000">${esc(draft.description)}</textarea></label>
+        <label class="field"><span>${t("Page d'information (adresse)")}</span><input data-f="detailPageUrl" id="e-detailPageUrl" value="${esc(draft.detailPageUrl)}" placeholder="https://www.lilika.fr/..." autocomplete="off"><small>${t("Page du site avec la fiche technique, les assurances et les conditions. Laissez vide s'il n'y en a pas.")}</small></label>
+        <details class="more"><summary>${t("Filtres de la page d'accueil (facultatif)")}</summary>
+          <p class="sub" style="margin:8px 0 12px">${t("Ces choix servent aux listes déroulantes de la page des séjours. Cochez ce qui s'applique à ce séjour.")}</p>${filters}</details>
+        <h4>${t('Visibilité')}</h4>
+        <div class="checks"><label><input type="checkbox" data-f="published" id="e-published"${draft.published ? ' checked' : ''}>${t('Visible sur le site')}</label></div>
+        <p class="sub" style="margin-bottom:14px">${t('Décochez pour masquer le séjour sans le supprimer.')}</p>
+        ${
+          isNew
+            ? `<label class="field"><span>${t('Adresse du séjour')}</span><input data-f="slug" id="e-slug" value="${esc(draft.slug)}" maxlength="60" autocomplete="off"><small>${t('Lettres minuscules, chiffres et tirets. Elle ne pourra plus changer : le lien de réservation en dépend.')}</small></label>`
+            : `<div class="field"><span>${t('Adresse du séjour')}</span><p style="margin:2px 0 0"><code>/reservation?trip=${esc(draft.slug)}</code></p></div>`
+        }
+        <div id="editor-actions"></div>
+      </div></form>`;
+    this._renderOptions();
+  }
+
+  // The price lines of the trip being edited.
+  _renderOptions() {
+    const box = this._root.getElementById('e-options');
+    if (!box || !this._editor) {
+      return;
+    }
+    const t = (key, values) => esc(this._t(key, values));
+    const options = this._editor.draft.options;
+    box.innerHTML = options.length
+      ? options
+          .map(
+            (option, index) => `<div class="opt">
+          <label class="field"><span>${t('Nom de la formule')}</span><input data-o="${index}" data-f="label" value="${esc(option.label)}" maxlength="60" autocomplete="off"></label>
+          <label class="field"><span>${t('Prix par personne (€)')}</span><input data-o="${index}" data-f="price" value="${esc(option.price)}" inputmode="decimal" autocomplete="off"></label>
+          <label class="field"><span>${t('Acompte (€, facultatif)')}</span><input data-o="${index}" data-f="depositAmount" value="${esc(option.depositAmount)}" inputmode="decimal" placeholder="${t('selon les paramètres')}" autocomplete="off"></label>
+          <div class="opt-acts">
+            <button type="button" class="btn secondary small" data-action="opt-up" data-i="${index}" aria-label="${t('Monter la formule {n}', { n: index + 1 })}"${index === 0 ? ' disabled' : ''}>↑</button>
+            <button type="button" class="btn secondary small" data-action="opt-down" data-i="${index}" aria-label="${t('Descendre la formule {n}', { n: index + 1 })}"${index === options.length - 1 ? ' disabled' : ''}>↓</button>
+            <button type="button" class="btn danger small" data-action="opt-remove" data-i="${index}" aria-label="${t('Retirer la formule {n}', { n: index + 1 })}"${option.booked ? ' disabled' : ''}>${t('Retirer')}</button></div>
+          ${option.booked ? `<p class="sub opt-note">${t('Déjà réservée : elle ne peut pas être retirée.')}</p>` : ''}</div>`
+          )
+          .join('')
+      : `<p class="sub" style="margin-bottom:10px">${t('Aucune formule. Sans formule, le séjour ne peut pas être visible sur le site.')}</p>`;
+  }
+
+  _changeOptions(action, index) {
+    const options = this._editor.draft.options;
+    if (action === 'opt-add') {
+      options.push({ _id: '', label: '', price: '', depositAmount: '', booked: 0 });
+    } else if (action === 'opt-remove' && options[index] && !options[index].booked) {
+      options.splice(index, 1);
+    } else if (action === 'opt-up' && index > 0) {
+      [options[index - 1], options[index]] = [options[index], options[index - 1]];
+    } else if (action === 'opt-down' && index < options.length - 1) {
+      [options[index + 1], options[index]] = [options[index], options[index + 1]];
+    }
+    this._renderOptions();
+    // The keyboard focus follows what was done.
+    const focus =
+      action === 'opt-add'
+        ? this._root.querySelector(`[data-o="${options.length - 1}"][data-f="label"]`)
+        : this._root.querySelector(`[data-action="${action}"][data-i="${action === 'opt-up' ? index - 1 : action === 'opt-down' ? index + 1 : index}"]:not(:disabled)`) ||
+          this._root.querySelector('[data-action="opt-add"]');
+    if (focus) {
+      focus.focus({ preventScroll: true });
+    }
+  }
+
+  _tripPayload() {
+    const draft = this._editor.draft;
+    const payload = {
+      _id: draft._id,
+      title: draft.title,
+      slug: draft.slug,
+      activity: draft.activity,
+      level: draft.level,
+      format: draft.format,
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+      location: draft.location,
+      lodging: draft.lodging,
+      guideName: draft.guideName,
+      description: draft.description,
+      image: draft.image,
+      totalPlaces: draft.totalPlaces,
+      manualPlacesTaken: draft.manualPlacesTaken,
+      published: draft.published,
+      detailPageUrl: draft.detailPageUrl,
+      options: draft.options.map(({ _id, label, price, depositAmount }) => ({ _id, label, price, depositAmount }))
+    };
+    // The ticked values and the ones typed in "other values".
+    FILTER_FIELDS.forEach(([key]) => {
+      payload[key] = [...draft[key], ...String(draft[`${key}Extra`] || '').split(',')];
+    });
+    return payload;
+  }
+
+  _insurancePayload() {
+    const { _id, name, description, type, value, infoPdf, sortOrder, active } = this._editor.draft;
+    return { _id, name, description, type, value, infoPdf, sortOrder, active };
+  }
+
+  // Sends the form. `done` runs once the server has saved (the form is closed, the list is loaded again).
+  async _saveEditor() {
+    const editor = this._editor;
+    if (!editor || this._busy) {
+      return;
+    }
+    const isTrip = editor.kind === 'trip';
+    const isNew = !editor.draft._id;
+    this._busy = true;
+    this._renderEditorActions();
+    let saved = false;
+    try {
+      await this._rpc(isTrip ? 'saveTrip' : 'saveInsurance', isTrip ? this._tripPayload() : this._insurancePayload());
+      saved = true;
+      this._say('ok', this._t(isTrip ? (isNew ? 'Séjour créé.' : 'Séjour enregistré.') : isNew ? 'Assurance créée.' : 'Assurance enregistrée.'));
+    } catch (error) {
+      this._say('error', this._errorText(error));
+    } finally {
+      this._busy = false;
+    }
+    if (saved) {
+      this._closeEditor();
+    } else {
+      this._renderEditorActions();
+      this._showNotice();
+    }
+  }
+
+  async _deleteEditor() {
+    const editor = this._editor;
+    if (!editor || this._busy) {
+      return;
+    }
+    const isTrip = editor.kind === 'trip';
+    this._busy = true;
+    this._renderEditorActions();
+    let removed = false;
+    try {
+      await this._rpc(isTrip ? 'deleteTrip' : 'deleteInsurance', { id: editor.draft._id });
+      removed = true;
+      this._say('ok', this._t(isTrip ? 'Séjour supprimé.' : 'Assurance supprimée.'));
+    } catch (error) {
+      this._say('error', this._errorText(error));
+      editor.confirmDelete = false;
+    } finally {
+      this._busy = false;
+    }
+    if (removed) {
+      if (isTrip && this._filters.tripId === editor.draft._id) {
+        this._filters.tripId = '';
+      }
+      this._closeEditor();
+    } else {
+      this._renderEditorActions();
+      this._showNotice();
+    }
+  }
+
+  // After a save or a delete: back to the list, loaded again. The bookings tab reloads its trip list too.
+  _closeEditor() {
+    const kind = this._editor.kind;
+    this._editor = null;
+    this._bookings = null;
+    if (kind === 'trip') {
+      this._loadTrips();
+    } else {
+      this._loadInsurances();
+    }
+  }
+
+  _showNotice() {
+    if (this._noticeBox.getBoundingClientRect().top < 0) {
+      this._noticeBox.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  async _loadInsurances() {
+    try {
+      this._insurances = await this._rpc('listInsurances');
+      this._loadError = '';
+    } catch (error) {
+      this._loadError = this._rawError(error);
+    }
+    this._renderContent();
+  }
+
+  _renderInsuranceEditor() {
+    const { draft } = this._editor;
+    const t = (key, values) => esc(this._t(key, values));
+    const percent = draft.type === 'percent';
+    this._content.innerHTML = `<div id="editor-leave"></div>
+      <button type="button" class="btn secondary small back" data-action="editor-back">${t('← Retour aux assurances')}</button>
+      <form data-submit="ins-save" novalidate><div class="panel">
+        <h3 tabindex="-1" data-focus style="margin-bottom:12px">${esc(draft._id ? draft.name || this._editor.meta.insurance.name : this._t('Nouvelle assurance'))}</h3>
+        <label class="field"><span>${t("Nom de l'assurance")}</span><input data-f="name" id="e-name" value="${esc(draft.name)}" maxlength="80" autocomplete="off"></label>
+        <label class="field"><span>${t('Description (facultatif)')}</span><textarea data-f="description" id="e-description" maxlength="600">${esc(draft.description)}</textarea><small>${t('Montrée au client sous le nom, avec le lien vers la fiche PDF.')}</small></label>
+        <div class="form-row">
+          <label class="field"><span>${t('Type de tarif')}</span><select data-f="type" id="e-type"><option value="percent"${percent ? ' selected' : ''}>${t('Pourcentage du prix du séjour')}</option><option value="fixed"${percent ? '' : ' selected'}>${t('Montant fixe par personne')}</option></select></label>
+          <label class="field"><span>${t(percent ? 'Pourcentage (%)' : 'Montant par personne (€)')}</span><input data-f="value" id="e-value" value="${esc(draft.value)}" inputmode="decimal" autocomplete="off"></label>
+          <label class="field"><span>${t("Ordre d'affichage")}</span><input data-f="sortOrder" id="e-sortOrder" type="number" inputmode="numeric" min="0" max="999" step="1" value="${esc(draft.sortOrder)}"><small>${t('Les plus petits numéros viennent en premier.')}</small></label></div>
+        <label class="field"><span>${t('Fiche PDF (adresse)')}</span><input data-f="infoPdf" id="e-infoPdf" value="${esc(draft.infoPdf)}" placeholder="https://www.lilika.fr/_files/ugd/..." autocomplete="off"><small>${t('Ajoutez le PDF dans le gestionnaire de médias Wix, copiez son adresse (https://www.lilika.fr/_files/ugd/...) et collez-la ici. Le client voit le lien « Voir les garanties ».')}</small></label>
+        <div class="checks"><label><input type="checkbox" data-f="active" id="e-active"${draft.active ? ' checked' : ''}>${t('Proposée aux clients')}</label></div>
+        <p class="sub" style="margin-bottom:14px">${t('Décochez pour la retirer de la page de réservation sans la supprimer.')}</p>
+        <div id="editor-actions"></div>
+      </div></form>`;
+  }
+
+  _renderInsurances() {
+    const t = (key, values) => esc(this._t(key, values));
+    const items = this._insurances || [];
+    const head = `<div class="d-head"><h3>${t('Assurances')}</h3><button type="button" class="btn small" data-action="ins-new">${t('Ajouter une assurance')}</button></div>
+      <p class="sub" style="margin-bottom:16px">${t('Les assurances proposées aux clients à la réservation. Le prix se calcule sur le total du séjour (pourcentage) ou par personne (montant fixe).')}</p>`;
+    if (!items.length) {
+      this._content.innerHTML = `<div class="panel">${head}<p class="sub">${t('Aucune assurance.')}</p></div>`;
+      return;
+    }
+    this._content.innerHTML = `<div class="panel">${head}${items
+      .map((item) => {
+        const pdf = safeHref(item.infoPdfUrl);
+        return `<div class="ins">
+          <div><h4>${esc(item.name)}${item.active ? '' : `<span class="tag">${t('Désactivée')}</span>`}</h4>${item.description ? `<p class="sub">${esc(item.description)}</p>` : ''}</div>
+          <div><p><strong>${esc(rateText(this._lang, item))}</strong></p><p class="sub">${pdf ? `<a href="${esc(pdf)}" target="_blank" rel="noopener">${t('Voir la fiche (PDF)')}</a>` : t('Aucune fiche PDF')}</p></div>
+          <div><button type="button" class="btn secondary small" data-action="ins-edit" data-id="${esc(item._id)}">${t('Modifier')}</button></div></div>`;
+      })
+      .join('')}</div>`;
+  }
+
   // ---------- rendering ----------
 
   _loadingHtml() {
@@ -1267,12 +2013,16 @@ class LilikaAdmin extends HTMLElement {
       this._content.innerHTML = `<div class="state"><p>${esc(serverText(this._lang, this._loadError))}</p><button type="button" class="btn" data-action="retry">${esc(this._t('Réessayer'))}</button></div>`;
       return;
     }
-    if (this._detailId) {
+    if (this._editor) {
+      this._renderEditor();
+    } else if (this._detailId) {
       this._renderDetail();
     } else if (this._tab === 'bookings') {
       this._renderBookings();
     } else if (this._tab === 'trips') {
       this._renderTrips();
+    } else if (this._tab === 'insurances') {
+      this._renderInsurances();
     } else {
       this._renderSettings();
     }
@@ -1513,12 +2263,13 @@ class LilikaAdmin extends HTMLElement {
 
   _renderTrips() {
     const trips = this._trips || [];
+    const t = (key, values) => esc(this._t(key, values));
+    const head = `<div class="d-head"><h3>${t('Séjours')}</h3><button type="button" class="btn small" data-action="trip-new">${t('Ajouter un séjour')}</button></div>`;
     if (!trips.length) {
-      this._content.innerHTML = `<div class="state">${esc(this._t('Aucun séjour.'))}</div>`;
+      this._content.innerHTML = `<div class="panel">${head}<p class="sub">${t('Aucun séjour.')}</p></div>`;
       return;
     }
-    const t = (key, values) => esc(this._t(key, values));
-    this._content.innerHTML = `<div class="panel">${trips
+    this._content.innerHTML = `<div class="panel">${head}${trips
       .map((trip) => {
         const open = this._waitlists[trip._id];
         const waitingRows = Array.isArray(open) ? open : null;
@@ -1526,6 +2277,7 @@ class LilikaAdmin extends HTMLElement {
         return `<div class="trip">
           <div><h4>${esc(trip.title)}${trip.published ? '' : `<span class="tag">${t('Masqué')}</span>`}${trip.isPast ? `<span class="tag">${t('Passé')}</span>` : ''}</h4><p class="sub">${esc(this._range(trip.startDate, trip.endDate))}</p>
             <div class="acts">
+              <button type="button" class="btn small" data-action="trip-edit" data-id="${esc(trip._id)}">${t('Modifier')}</button>
               <button type="button" class="btn secondary small" data-action="trip-bookings" data-trip="${esc(trip._id)}">${t('Voir les inscriptions')}</button>
               <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-trip="${esc(trip._id)}">${t('Participants (CSV)')}</button>
               <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-trip="${esc(trip._id)}">${t('Assurés (CSV)')}</button></div></div>

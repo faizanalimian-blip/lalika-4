@@ -3,7 +3,7 @@
 //
 // TEST MODE: every method below says Permissions.Anyone, so the dashboard can be tried on the test site
 // while the site cannot be published yet (the test site works on sandbox data).
-// BEFORE PUBLISHING THE SITE: replace Permissions.Anyone by Permissions.Admin in this file (9 places).
+// BEFORE PUBLISHING THE SITE: replace Permissions.Anyone by Permissions.Admin in this file (15 places).
 // Left open on a published site, anybody could read the bookings and record payments.
 // Wix needs the permission written out in each webMethod(...) call: a variable or an imported constant
 // is not recognised and the method then does not exist for the page ("is not a function").
@@ -16,7 +16,8 @@ import { cancelBookingByAdmin, recordPayment } from 'backend/payments';
 import { ACTIVE_STATUSES, getPlacesLeft, withLivePlaces } from 'backend/places';
 import { getSettings, saveSettings } from 'backend/settings';
 import { notifyWaitlists } from 'backend/waitlistNotify';
-import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, WAITLIST, getRow } from 'backend/bookingData';
+import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, WAITLIST, fetchAll, getRow } from 'backend/bookingData';
+import { deleteInsurance, deleteTrip, listInsurances, loadTripForEdit, saveInsurance, saveTrip } from 'backend/catalogStore';
 
 console.warn(
   '[admin] the dashboard methods are open to anyone (test mode). Before publishing, replace Permissions.Anyone by Permissions.Admin in backend/admin.web.js.'
@@ -57,18 +58,6 @@ function shortDate(value) {
   }
   const pad = (number) => String(number).padStart(2, '0');
   return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}/${date.getUTCFullYear()}`;
-}
-
-/** Every row of a query, 1000 at a time. */
-async function fetchAll(makeQuery) {
-  const rows = [];
-  for (let skip = 0; ; skip += 1000) {
-    const { items } = await makeQuery().skip(skip).limit(1000).find({ suppressAuth: true });
-    rows.push(...items);
-    if (items.length < 1000) {
-      return rows;
-    }
-  }
 }
 
 // What the customer still has to pay to get to the next stage (the amount the form proposes).
@@ -294,6 +283,28 @@ export const adminListWaitlist = webMethod(Permissions.Anyone, async (tripId) =>
     };
   });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Trips and insurances: add, change, hide, delete (rules in backend/catalogStore.js)
+// ---------------------------------------------------------------------------------------------
+
+/** One trip for the edit form (a blank one without an id), with its price lines and the usual choices. */
+export const adminGetTrip = webMethod(Permissions.Anyone, async (tripId) => loadTripForEdit(tripId));
+
+/** Creates a trip (no _id) or changes it. Answers with the trip as saved. */
+export const adminSaveTrip = webMethod(Permissions.Anyone, async (trip) => saveTrip(trip));
+
+/** Deletes a trip that nobody booked and nobody waits for. */
+export const adminDeleteTrip = webMethod(Permissions.Anyone, async (tripId) => deleteTrip(tripId));
+
+/** Every insurance, offered or not. */
+export const adminListInsurances = webMethod(Permissions.Anyone, async () => listInsurances());
+
+/** Creates an insurance (no _id) or changes it. */
+export const adminSaveInsurance = webMethod(Permissions.Anyone, async (insurance) => saveInsurance(insurance));
+
+/** Removes an insurance (past bookings keep their own copy of its name and amount). */
+export const adminDeleteInsurance = webMethod(Permissions.Anyone, async (insuranceId) => deleteInsurance(insuranceId));
 
 // ---------------------------------------------------------------------------------------------
 // CSV exports
