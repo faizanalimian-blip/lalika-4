@@ -44,6 +44,9 @@ const TABS = [
   ['trips', 'Séjours'],
   ['settings', 'Paramètres']
 ];
+// How many bookings one page of the list shows (the first number is also the smallest list that gets a pager).
+const PAGE_SIZES = [10, 20, 50, 100];
+const DEFAULT_PAGE_SIZE = 20;
 const METHOD_FIELD_LABELS = {
   transfer: 'Virement',
   cheque: 'Chèque',
@@ -131,6 +134,13 @@ const EN = {
   'Aucune inscription pour le moment.': 'No booking yet.',
   'Ouvrir {reference}, {name}': 'Open {reference}, {name}',
   'Reçu {amount}': 'Received {amount}',
+  'Inscriptions {from} à {to} sur {total}': 'Bookings {from} to {to} of {total}',
+  'Par page :': 'Per page:',
+  'Pagination': 'Pagination',
+  'Précédent': 'Previous',
+  'Suivant': 'Next',
+  'Page {page}': 'Page {page}',
+  'Page {page} sur {pages}': 'Page {page} of {pages}',
 
   // one booking
   '← Retour aux inscriptions': '← Back to bookings',
@@ -330,6 +340,26 @@ function money(lang, amount) {
 // French says "0 participant, 1 participant, 2 participants"; English says "0 participants, 1 participant".
 const isMany = (lang, count) => (lang === 'en' ? count !== 1 : count > 1);
 
+// The page buttons to show: all of them up to 7 pages, else the first, the last and the neighbours of
+// the current page, with "…" where pages are left out (never for a single page: that one is shown).
+function pageNumbers(page, pages) {
+  if (pages <= 7) {
+    return Array.from({ length: pages }, (unused, index) => index + 1);
+  }
+  const wanted = [...new Set([1, page - 1, page, page + 1, pages])].filter((number) => number >= 1 && number <= pages).sort((a, b) => a - b);
+  const shown = [];
+  wanted.forEach((number, index) => {
+    const before = wanted[index - 1];
+    if (before !== undefined && number - before === 2) {
+      shown.push(before + 1);
+    } else if (before !== undefined && number - before > 2) {
+      shown.push('…');
+    }
+    shown.push(number);
+  });
+  return shown;
+}
+
 function readLanguage() {
   try {
     const saved = window.localStorage.getItem(LANG_KEY);
@@ -436,10 +466,23 @@ small { color: var(--muted); }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
 .filters input, .filters select, .field input, .field select, .field textarea { min-height: 44px; padding: 8px 12px; border: 1px solid var(--field); border-radius: 6px; background: #fff; color: var(--ink); width: 100%; }
 .filters select, .filters input { width: auto; max-width: 100%; min-width: 0; }
+.filters select { max-width: min(100%, 280px); }
 .filters .grow { flex: 1 1 240px; }
 .exports { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; color: var(--muted); font-size: 14px; }
 
 .list { display: grid; gap: 8px; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 16px; }
+.pages { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pg { appearance: none; min-width: 40px; min-height: 40px; padding: 0 12px; border: 1px solid var(--field); border-radius: 6px; background: #fff; color: var(--ink); font-weight: 700; cursor: pointer; }
+.pg:hover:not(:disabled):not([aria-current=page]) { border-color: var(--orange); background: var(--orange-soft); }
+.pg[aria-current=page] { background: var(--orange); border-color: var(--orange); color: #fff; cursor: default; }
+.pg:disabled { opacity: 0.45; cursor: not-allowed; }
+.pg:focus-visible { outline: 3px solid rgba(219, 116, 20, 0.45); outline-offset: 2px; }
+.pg-gap { padding: 0 4px; color: var(--muted); }
+.pg-compact { display: none; font-weight: 600; color: var(--ink); padding: 0 6px; }
+.per { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.per select { min-height: 40px; padding: 4px 10px; border: 1px solid var(--field); border-radius: 6px; background: #fff; color: var(--ink); }
+#results { scroll-margin-top: 90px; }
 .row { appearance: none; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; display: grid; grid-template-columns: 150px minmax(0, 1.4fr) minmax(0, 1.1fr) 150px 190px; gap: 14px; align-items: center; color: var(--text); }
 .row:hover { border-color: var(--orange-mid); background: var(--orange-soft); }
 .row strong { color: #000; display: block; overflow-wrap: anywhere; }
@@ -500,11 +543,17 @@ small { color: var(--muted); }
 @media (max-width: 520px) {
   .wrap { padding: 16px 10px 40px; }
   .filters select, .filters input { width: 100%; flex: 1 1 100%; }
+  .filters select { max-width: 100%; }
   h2 { font-size: 26px; }
   .panel { padding: 16px; }
   .btn { width: 100%; }
   .btn.small, .tab { width: auto; }
   .tab { padding: 12px 12px; }
+  .pager { flex-direction: column; align-items: stretch; }
+  .pages { justify-content: space-between; }
+  .pg-num, .pg-gap { display: none; }
+  .pg-compact { display: inline; }
+  .per { justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -533,6 +582,8 @@ class LilikaAdmin extends HTMLElement {
     this._detailId = null;
     this._filters = { status: '', tripId: '', search: '' };
     this._waitlists = {};
+    this._page = 1;
+    this._pageSize = DEFAULT_PAGE_SIZE;
     this._confirm = null;
     // What was typed in the payment and cancel forms, kept when Caroline goes back from the confirmation.
     this._draft = {};
@@ -618,7 +669,7 @@ class LilikaAdmin extends HTMLElement {
 
   // Used by the browser test: the texts and writers of this file.
   static get i18n() {
-    return { EN, STATUSES, TABS, METHOD_FIELD_LABELS, DEFAULT_ERROR, TIMEOUT_ERROR, serverText, translate, money, longDate, dateRange, isMany };
+    return { EN, STATUSES, TABS, METHOD_FIELD_LABELS, DEFAULT_ERROR, TIMEOUT_ERROR, serverText, translate, money, longDate, dateRange, isMany, pageNumbers, PAGE_SIZES };
   }
 
   _t(key, values) {
@@ -926,6 +977,9 @@ class LilikaAdmin extends HTMLElement {
       case 'tab':
         this._switchTab(target.dataset.tab);
         break;
+      case 'page':
+        this._goToPage(Number(target.dataset.page), target.dataset.kind);
+        break;
       case 'refresh':
         this._refresh();
         break;
@@ -968,6 +1022,7 @@ class LilikaAdmin extends HTMLElement {
         break;
       case 'trip-bookings':
         this._filters = { status: '', tripId: target.dataset.trip, search: '' };
+        this._page = 1;
         this._switchTab('bookings');
         break;
       case 'save-settings':
@@ -1020,10 +1075,34 @@ class LilikaAdmin extends HTMLElement {
       this._filters.tripId = target.value;
     } else if (target.id === 'f-search') {
       this._filters.search = target.value;
+    } else if (target.id === 'f-size') {
+      const size = Number(target.value);
+      this._pageSize = PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE;
     } else {
       return;
     }
+    this._page = 1;
     this._renderResults();
+  }
+
+  // Changes page, then puts the keyboard focus back on the same kind of button (the buttons are drawn again).
+  _goToPage(page, kind) {
+    if (!Number.isInteger(page) || page < 1) {
+      return;
+    }
+    this._page = page;
+    this._renderResults();
+    const results = this._root.getElementById('results');
+    if (results && results.getBoundingClientRect().top < 0) {
+      results.scrollIntoView({ block: 'start' });
+    }
+    // Only a button that is shown can take the focus (on a phone the page numbers are hidden).
+    const buttons = [...this._root.querySelectorAll('.pg:not(:disabled)')].filter((button) => button.getClientRects().length > 0);
+    const same = kind && kind !== 'num' ? buttons.find((button) => button.dataset.kind === kind) : null;
+    const target = same || buttons.find((button) => button.getAttribute('aria-current') === 'page') || buttons[0];
+    if (target) {
+      target.focus({ preventScroll: true });
+    }
   }
 
   _askPayment() {
@@ -1236,7 +1315,8 @@ class LilikaAdmin extends HTMLElement {
         <button type="button" class="btn secondary small" data-action="export" data-kind="participants" data-scope="filter">${t('Participants')}</button>
         <button type="button" class="btn secondary small" data-action="export" data-kind="insured" data-scope="filter">${t("Assurés (pour l'assureur)")}</button>
       </div>
-      <div id="results" class="list"></div>`;
+      <div id="results" class="list"></div>
+      <div id="pager"></div>`;
     this._renderResults();
   }
 
@@ -1270,11 +1350,19 @@ class LilikaAdmin extends HTMLElement {
       <div class="stat"><b>${esc(this._money(sum(ofTrip, (b) => b.amountPaid)))}</b><span>${t('Encaissé')}</span><small>${t('sur {count}', { count: this._plural(ofTrip.length, 'inscription', 'inscriptions') })}</small></div>`;
 
     const rows = this._filtered();
+    const pager = this._root.getElementById('pager');
     if (!rows.length) {
       results.innerHTML = `<div class="state">${t((this._bookings || []).length ? 'Aucune inscription ne correspond à ces filtres.' : 'Aucune inscription pour le moment.')}</div>`;
+      pager.innerHTML = '';
       return;
     }
-    results.innerHTML = rows
+    // One page at a time. A filter, the page size or a refresh can leave the page too far: go back to the last one.
+    const pages = Math.max(1, Math.ceil(rows.length / this._pageSize));
+    this._page = Math.min(Math.max(1, this._page), pages);
+    const start = (this._page - 1) * this._pageSize;
+    const visible = rows.slice(start, start + this._pageSize);
+    pager.innerHTML = this._pagerHtml(rows.length, pages, start, visible.length);
+    results.innerHTML = visible
       .map(
         (booking) => `<button type="button" class="row" data-action="open" data-id="${esc(booking._id)}" aria-label="${t('Ouvrir {reference}, {name}', { reference: booking.reference, name: booking.leadName })}">
           <span><strong>${esc(booking.reference)}</strong><small>${esc(this._date(booking.createdAt))}</small></span>
@@ -1284,6 +1372,30 @@ class LilikaAdmin extends HTMLElement {
           <span>${this._statusBadge(booking)}</span></button>`
       )
       .join('');
+  }
+
+  // "Bookings 21 to 40 of 87", the page buttons and the page size. A short list has no pager at all.
+  _pagerHtml(total, pages, start, shown) {
+    if (total <= PAGE_SIZES[0]) {
+      return '';
+    }
+    const t = (key, values) => esc(this._t(key, values));
+    const page = this._page;
+    const button = (kind, label, target, disabled) =>
+      `<button type="button" class="pg" data-action="page" data-kind="${kind}" data-page="${target}"${disabled ? ' disabled' : ''}>${label}</button>`;
+    const numbers = pageNumbers(page, pages)
+      .map((number) =>
+        number === '…'
+          ? '<span class="pg-gap" aria-hidden="true">…</span>'
+          : `<button type="button" class="pg pg-num" data-action="page" data-kind="num" data-page="${number}" aria-label="${t('Page {page}', { page: number })}"${number === page ? ' aria-current="page"' : ''}>${number}</button>`
+      )
+      .join('');
+    const nav =
+      pages > 1
+        ? `<nav class="pages" aria-label="${t('Pagination')}">${button('prev', t('Précédent'), page - 1, page <= 1)}${numbers}<span class="pg-compact">${t('Page {page} sur {pages}', { page, pages })}</span>${button('next', t('Suivant'), page + 1, page >= pages)}</nav>`
+        : '';
+    const sizes = PAGE_SIZES.map((size) => `<option value="${size}"${size === this._pageSize ? ' selected' : ''}>${size}</option>`).join('');
+    return `<div class="pager"><span class="sub">${t('Inscriptions {from} à {to} sur {total}', { from: start + 1, to: start + shown, total })}</span>${nav}<label class="per"><span>${t('Par page :')}</span><select id="f-size">${sizes}</select></label></div>`;
   }
 
   // A line "label ... value". A line without a value is left out, but a zero is a value.
