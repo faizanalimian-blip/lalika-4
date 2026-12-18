@@ -15,7 +15,7 @@ import {
 // requests on the backend and sends the answers back. Same protocol as public/bookingPage.js.
 //
 // Editor: one custom element on the page, tag `lilika-admin`, element ID `lilikaAdmin`.
-// Who may call the backend methods is decided in backend/adminAccess.js (open while testing).
+// Who may call the backend methods is written in each webMethod(...) of backend/admin.web.js (open while testing).
 
 const ELEMENT_ID = '#lilikaAdmin';
 

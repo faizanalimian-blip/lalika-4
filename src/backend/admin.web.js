@@ -1,9 +1,14 @@
 // What Caroline's dashboard calls (public/adminPage.js, element public/custom-elements/lilika-admin.js).
-// Who may call these methods is decided in backend/adminAccess.js (open for tests, owner only at go-live).
 // The restricted collections are read on the server with suppressAuth, never from the browser.
-import { webMethod } from 'wix-web-module';
+//
+// TEST MODE: every method below says Permissions.Anyone, so the dashboard can be tried on the test site
+// while the site cannot be published yet (the test site works on sandbox data).
+// BEFORE PUBLISHING THE SITE: replace Permissions.Anyone by Permissions.Admin in this file (9 places).
+// Left open on a published site, anybody could read the bookings and record payments.
+// Wix needs the permission written out in each webMethod(...) call: a variable or an imported constant
+// is not recognised and the method then does not exist for the page ("is not a function").
+import { Permissions, webMethod } from 'wix-web-module';
 import wixData from 'wix-data';
-import { ADMIN_ACCESS } from 'backend/adminAccess';
 import { toCsv } from 'backend/csv';
 import { formatDateRange, formatLongDate, formatMoney, isFromToday, toDate } from 'backend/format';
 import { INSTRUCTION_KEYS, METHOD_LABELS, OFFLINE_METHODS } from 'backend/paymentMethods';
@@ -14,7 +19,7 @@ import { notifyWaitlists } from 'backend/waitlistNotify';
 import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, WAITLIST, getRow } from 'backend/bookingData';
 
 console.warn(
-  '[admin] the dashboard methods are open to anyone (test mode). Before publishing, switch backend/adminAccess.js to Permissions.SiteOwner.'
+  '[admin] the dashboard methods are open to anyone (test mode). Before publishing, replace Permissions.Anyone by Permissions.Admin in backend/admin.web.js.'
 );
 
 const STATUS_LABELS = {
@@ -114,7 +119,7 @@ async function tripsById() {
 // ---------------------------------------------------------------------------------------------
 
 /** The bookings table: newest first, optionally filtered by status, trip or a search text. */
-export const adminListBookings = webMethod(ADMIN_ACCESS, async (filters = {}) => {
+export const adminListBookings = webMethod(Permissions.Anyone, async (filters = {}) => {
   const [bookings, trips] = await Promise.all([
     fetchAll(() => {
       let query = wixData.query(BOOKINGS).descending('_createdDate');
@@ -141,7 +146,7 @@ export const adminListBookings = webMethod(ADMIN_ACCESS, async (filters = {}) =>
 });
 
 /** One booking with all its participants (every detail) and the payments recorded so far. */
-export const adminGetBooking = webMethod(ADMIN_ACCESS, async (bookingId) => {
+export const adminGetBooking = webMethod(Permissions.Anyone, async (bookingId) => {
   const booking = await getRow(BOOKINGS, bookingId);
   if (!booking) {
     throw new Error('Réservation introuvable.');
@@ -199,12 +204,12 @@ export const adminGetBooking = webMethod(ADMIN_ACCESS, async (bookingId) => {
 });
 
 /** "Règlement reçu": Caroline saw the money arrive. */
-export const adminRecordPayment = webMethod(ADMIN_ACCESS, async (request = {}) =>
+export const adminRecordPayment = webMethod(Permissions.Anyone, async (request = {}) =>
   recordPayment({ bookingId: request.bookingId, amount: request.amount, method: request.method, note: request.note })
 );
 
 /** Cancels a booking and gives its places back. */
-export const adminCancelBooking = webMethod(ADMIN_ACCESS, async (request = {}) => {
+export const adminCancelBooking = webMethod(Permissions.Anyone, async (request = {}) => {
   const result = await cancelBookingByAdmin({ bookingId: request.bookingId, reason: request.reason });
   // People waiting for this trip may now be told.
   await notifyWaitlists().catch((error) => console.error('[admin] waitlist notice failed', (error && error.message) || error));
@@ -216,7 +221,7 @@ export const adminCancelBooking = webMethod(ADMIN_ACCESS, async (request = {}) =
 // ---------------------------------------------------------------------------------------------
 
 /** Every trip with its places, how many bookings wait / paid a deposit / paid, and its waiting list. */
-export const adminListTrips = webMethod(ADMIN_ACCESS, async () => {
+export const adminListTrips = webMethod(Permissions.Anyone, async () => {
   const [trips, bookings, waiting] = await Promise.all([
     fetchAll(() => wixData.query(TRIPS).ascending('startDate')),
     fetchAll(() => wixData.query(BOOKINGS).hasSome('status', ACTIVE_STATUSES)),
@@ -247,7 +252,7 @@ export const adminListTrips = webMethod(ADMIN_ACCESS, async () => {
 });
 
 /** The people waiting for a place, oldest first (all trips, or one). */
-export const adminListWaitlist = webMethod(ADMIN_ACCESS, async (tripId) => {
+export const adminListWaitlist = webMethod(Permissions.Anyone, async (tripId) => {
   const [rows, trips] = await Promise.all([
     fetchAll(() => {
       const query = wixData.query(WAITLIST).ascending('_createdDate');
@@ -288,7 +293,7 @@ const INSURED_COLUMNS = [...PARTICIPANT_COLUMNS.slice(0, 4), 'Assurance', 'Monta
  * bookings that hold places) or "insured" (the people of the confirmed bookings that took an insurance,
  * the list sent to the insurer). tripId limits it to one trip.
  */
-export const adminExportCsv = webMethod(ADMIN_ACCESS, async (request = {}) => {
+export const adminExportCsv = webMethod(Permissions.Anyone, async (request = {}) => {
   const kind = String(request.kind || '');
   if (!['bookings', 'participants', 'insured'].includes(kind)) {
     throw new Error('Export inconnu.');
@@ -371,7 +376,7 @@ function settingsForScreen(settings) {
   };
 }
 
-export const adminGetSettings = webMethod(ADMIN_ACCESS, async () => settingsForScreen(await getSettings()));
+export const adminGetSettings = webMethod(Permissions.Anyone, async () => settingsForScreen(await getSettings()));
 
 function wholeNumber(value, label, min, max) {
   const number = Number(value);
@@ -382,7 +387,7 @@ function wholeNumber(value, label, min, max) {
 }
 
 /** Saves what Caroline changed in "Paramètres". Every value is checked here, whatever the screen sent. */
-export const adminSaveSettings = webMethod(ADMIN_ACCESS, async (values = {}) => {
+export const adminSaveSettings = webMethod(Permissions.Anyone, async (values = {}) => {
   const changes = {};
   const deposit = Number(values.depositPercent);
   if (!(deposit >= 1 && deposit <= 100)) {
