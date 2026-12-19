@@ -14,6 +14,21 @@ const TAG = 'lilika-admin';
 // Debug logs (temporary): open the browser console (F12) and look for "[debug admin element]".
 // Never logs what a customer typed, nor the content of an answer. Set DEBUG to false to silence them.
 const DEBUG = true;
+// Tells which version of the code runs on the test site. Change it when the code changes.
+const BUILD = '2026-12-19 trips+insurance+debug';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// What a clicked button or a sent form carries, for the debug lines: ids and small codes, never a typed text.
+const SAFE_DATA = ['tab', 'lang', 'i', 'kind', 'page', 'size', 'status', 'trip'];
+function clickInfo(target) {
+  const parts = [];
+  Object.keys((target && target.dataset) || {}).forEach((key) => {
+    const value = String(target.dataset[key]);
+    if (key !== 'action' && key !== 'submit' && (UUID.test(value) || (SAFE_DATA.includes(key) && value.length <= 20))) {
+      parts.push(key + '=' + value);
+    }
+  });
+  return parts.join(' ');
+}
 const debug = (...args) => {
   if (DEBUG) {
     console.log('[debug admin element]', ...args);
@@ -785,7 +800,16 @@ class LilikaAdmin extends HTMLElement {
   }
 
   connectedCallback() {
-    debug('connected');
+    debug('connected, build', BUILD);
+    if (DEBUG) {
+      // In the browser console (F12): lilikaAdminState() shows what the dashboard is doing now (counts and yes/no only).
+      window.lilikaAdminState = () => {
+        const state = this._debugState();
+        console.log('[debug admin element] state', JSON.stringify(state));
+        return state;
+      };
+      debug('type lilikaAdminState() in this console to see the current state');
+    }
     ensureFonts();
     if (!this._built) {
       this._build();
@@ -840,6 +864,7 @@ class LilikaAdmin extends HTMLElement {
     });
     this._root.addEventListener('change', (event) => {
       this._onFilter(event.target);
+      this._debugField(event.target);
       this._onEditorInput(event.target);
     });
     this._root.addEventListener('input', (event) => {
@@ -1110,8 +1135,10 @@ class LilikaAdmin extends HTMLElement {
       this._bookings = bookings;
       this._trips = trips;
       this._loadError = '';
+      debug('loaded', bookings.length, 'bookings and', trips.length, 'trips');
     } catch (error) {
       this._loadError = this._rawError(error);
+      debug('could not load the bookings:', this._loadError);
     }
     this._renderContent();
   }
@@ -1120,8 +1147,10 @@ class LilikaAdmin extends HTMLElement {
     try {
       this._trips = await this._rpc('listTrips');
       this._loadError = '';
+      debug('loaded', this._trips.length, 'trips');
     } catch (error) {
       this._loadError = this._rawError(error);
+      debug('could not load the trips:', this._loadError);
     }
     this._renderContent();
   }
@@ -1164,7 +1193,46 @@ class LilikaAdmin extends HTMLElement {
 
   // ---------- actions ----------
 
+  _debugState() {
+    const editor = this._editor;
+    return {
+      build: BUILD,
+      language: this._lang,
+      tab: this._tab,
+      openBooking: this._detailId || null,
+      bookings: this._bookings ? this._bookings.length : null,
+      trips: this._trips ? this._trips.length : null,
+      insurances: this._insurances ? this._insurances.length : null,
+      filters: { status: this._filters.status || '', trip: this._filters.tripId || '', searchLength: String(this._filters.search || '').length },
+      page: this._page,
+      pageSize: this._pageSize,
+      form: editor
+        ? {
+            kind: editor.kind,
+            isNew: !editor.draft._id,
+            unsavedChanges: JSON.stringify(editor.draft) !== editor.initial,
+            priceLines: editor.draft.options ? editor.draft.options.length : null,
+            askingToDelete: Boolean(editor.confirmDelete),
+            askingToLeave: Boolean(editor.confirmLeave)
+          }
+        : null,
+      saving: Boolean(this._busy),
+      loadError: this._loadError || '',
+      width: Math.round(this.getBoundingClientRect().width)
+    };
+  }
+
+  // One line per change of a form field: its name (and the price line), never what was typed.
+  _debugField(field) {
+    if (!DEBUG || !this._editor || !field || !field.dataset || !field.dataset.f) {
+      return;
+    }
+    const value = field.type === 'checkbox' ? ' = ' + field.checked : field.tagName === 'SELECT' ? ' = ' + field.value : '';
+    debug('form field changed:', field.dataset.f + (field.dataset.o !== undefined ? ' (price line ' + (Number(field.dataset.o) + 1) + ')' : '') + value);
+  }
+
   _act(action, target) {
+    debug('action', action, clickInfo(target));
     switch (action) {
       case 'lang':
         this._setLanguage(target.dataset.lang);
@@ -1296,6 +1364,7 @@ class LilikaAdmin extends HTMLElement {
       return;
     }
     this._tab = tab;
+    debug('tab', tab);
     this._settingsDraft = null;
     this._detailId = null;
     this._detail = null;
@@ -1352,6 +1421,7 @@ class LilikaAdmin extends HTMLElement {
     } else {
       return;
     }
+    debug('filter', target.id.replace('f-', ''), target.id === 'f-search' ? 'length ' + String(target.value).length : target.value);
     this._page = 1;
     this._renderResults();
   }
@@ -1362,6 +1432,7 @@ class LilikaAdmin extends HTMLElement {
       return;
     }
     this._page = page;
+    debug('page', page, '| per page', this._pageSize);
     this._renderResults();
     const results = this._root.getElementById('results');
     if (results && results.getBoundingClientRect().top < 0) {
@@ -1579,6 +1650,7 @@ class LilikaAdmin extends HTMLElement {
 
   _openEditor(kind, draft, meta) {
     this._editor = { kind, draft, meta, initial: JSON.stringify(draft), confirmDelete: false, confirmLeave: null };
+    debug('form opened:', kind, draft._id || 'new', draft.options ? '| price lines: ' + draft.options.length : '');
     this._renderContent();
     this._focusHeading();
   }
@@ -1618,6 +1690,7 @@ class LilikaAdmin extends HTMLElement {
       return;
     }
     editor.confirmLeave = next;
+    debug('unsaved changes: asking before leaving');
     this._renderLeave();
   }
 
@@ -1889,6 +1962,7 @@ class LilikaAdmin extends HTMLElement {
     try {
       await this._rpc(isTrip ? 'saveTrip' : 'saveInsurance', isTrip ? this._tripPayload() : this._insurancePayload());
       saved = true;
+      debug('form saved:', editor.kind, isNew ? 'created' : 'updated');
       this._say('ok', this._t(isTrip ? (isNew ? 'Séjour créé.' : 'Séjour enregistré.') : isNew ? 'Assurance créée.' : 'Assurance enregistrée.'));
     } catch (error) {
       this._say('error', this._errorText(error));
@@ -1915,6 +1989,7 @@ class LilikaAdmin extends HTMLElement {
     try {
       await this._rpc(isTrip ? 'deleteTrip' : 'deleteInsurance', { id: editor.draft._id });
       removed = true;
+      debug('form item deleted:', editor.kind);
       this._say('ok', this._t(isTrip ? 'Séjour supprimé.' : 'Assurance supprimée.'));
     } catch (error) {
       this._say('error', this._errorText(error));
@@ -1955,8 +2030,10 @@ class LilikaAdmin extends HTMLElement {
     try {
       this._insurances = await this._rpc('listInsurances');
       this._loadError = '';
+      debug('loaded', this._insurances.length, 'insurances');
     } catch (error) {
       this._loadError = this._rawError(error);
+      debug('could not load the insurances:', this._loadError);
     }
     this._renderContent();
   }

@@ -28,6 +28,31 @@ const ELEMENT_ID = '#lilikaAdmin';
 // Debug logs (temporary): browser console (F12), look for "[debug admin]".
 // Only action names are logged, never what a customer typed. Set DEBUG to false to silence them.
 const DEBUG = true;
+// Tells which version of the code runs on the test site. Change it when the code changes.
+const BUILD = '2026-12-19 trips+insurance+debug';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// What was asked or answered, without the content: field names, yes/no, numbers, sizes of lists and texts.
+function describe(value) {
+  if (Array.isArray(value)) {
+    return 'array(' + value.length + ')';
+  }
+  if (!value || typeof value !== 'object') {
+    return typeof value;
+  }
+  return Object.keys(value)
+    .slice(0, 25)
+    .map((key) => {
+      const item = value[key];
+      if (typeof item === 'boolean' || typeof item === 'number') {
+        return key + '=' + item;
+      }
+      if (typeof item === 'string') {
+        return UUID.test(item) ? key + '=' + item : key + '=text(' + item.length + ')';
+      }
+      return Array.isArray(item) ? key + '=array(' + item.length + ')' : key;
+    })
+    .join(', ');
+}
 const debug = (...args) => {
   if (DEBUG) {
     console.log('[debug admin]', ...args);
@@ -75,7 +100,7 @@ function findElement($w) {
 }
 
 export function initAdminPage($w) {
-  debug('page ready');
+  debug('page ready, build', BUILD);
   const element = findElement($w);
   if (!element) {
     console.error('[debug admin] ERROR: no custom element with the ID', ELEMENT_ID, 'on this page (and not exactly one custom element to fall back on).');
@@ -103,7 +128,7 @@ export function initAdminPage($w) {
     handled.set(key, null);
     const run = ACTIONS[action];
     const startedAt = Date.now();
-    debug('request #' + id, action);
+    debug('request #' + id, action, '| asked:', describe(payload || {}));
     let reply;
     try {
       if (!run) {
@@ -114,7 +139,7 @@ export function initAdminPage($w) {
       reply = { id, ok: false, error: (error && error.message) || '' };
       console.warn('[debug admin] request failed:', action, '| message:', error && error.message);
     }
-    debug('answer to #' + id, action, reply.ok ? 'ok' : 'ERROR: ' + reply.error, '|', Date.now() - startedAt, 'ms');
+    debug('answer to #' + id, action, reply.ok ? 'ok (' + describe(reply.data) + ')' : 'ERROR: ' + reply.error, '|', Date.now() - startedAt, 'ms');
     const answer = JSON.stringify(reply);
     handled.set(key, answer);
     element.setAttribute('rpc-reply', answer);

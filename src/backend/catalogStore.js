@@ -20,6 +20,7 @@ import {
 import { toDateOnly, toStaticFileUrl, toStaticImageUrl } from 'backend/format';
 import { BOOKINGS, TRIPS, WAITLIST, fetchAll, getRow } from 'backend/bookingData';
 import { getPlacesLeft, withLivePlaces } from 'backend/places';
+import { debugLog } from 'backend/debugLog';
 
 const TRIP_OPTIONS = 'TripOptions';
 const INSURANCES = 'Insurances';
@@ -157,6 +158,7 @@ export async function loadTripForEdit(tripId) {
 
 // The price lines of a trip are made to look like the list typed in the form, in that order.
 async function writeOptions(tripId, wanted, rowsById, removed) {
+  const counts = { added: 0, updated: 0, unchanged: 0, removed: removed.length };
   for (const row of removed) {
     await wixData.remove(TRIP_OPTIONS, row._id, ADMIN);
   }
@@ -167,6 +169,7 @@ async function writeOptions(tripId, wanted, rowsById, removed) {
     const row = option._id ? rowsById.get(option._id) : null;
     if (!row) {
       await wixData.insert(TRIP_OPTIONS, { trip: tripId, label: option.label, price: option.price, sortOrder, ...deposit }, ADMIN);
+      counts.added += 1;
     } else if (
       row.label !== option.label ||
       Number(row.price) !== option.price ||
@@ -176,8 +179,12 @@ async function writeOptions(tripId, wanted, rowsById, removed) {
       // The whole row is written again, so a deposit that was cleared really goes.
       const { depositAmount, ...rest } = row;
       await wixData.update(TRIP_OPTIONS, { ...rest, label: option.label, price: option.price, sortOrder, ...deposit }, ADMIN);
+      counts.updated += 1;
+    } else {
+      counts.unchanged += 1;
     }
   }
+  debugLog('catalog', 'price lines written', { tripId, ...counts });
 }
 
 /** Creates the trip (no _id) or changes it. Returns the trip as saved, like loadTripForEdit. */
@@ -187,6 +194,7 @@ export async function saveTrip(input) {
   if (clean.id && !existing) {
     throw new Error('Séjour introuvable.');
   }
+  debugLog('catalog', existing ? 'saving a trip' : 'creating a trip', { tripId: clean.id || 'new', slug: clean.fields.slug, published: clean.fields.published, options: clean.options.length, photoAddress: clean.image ? 'given' : 'none' });
   const fields = { ...clean.fields, image: toImageValue(clean.image, existing ? existing.image || '' : '') };
 
   if (!existing) {
@@ -200,6 +208,7 @@ export async function saveTrip(input) {
   const booked = existing ? Number((await withLivePlaces([existing]))[0].placesBooked) || 0 : 0;
   const taken = fields.manualPlacesTaken + booked;
   if (fields.totalPlaces < taken) {
+    debugLog('catalog', 'refused: places under the places taken', { total: fields.totalPlaces, manual: fields.manualPlacesTaken, online: booked });
     throw new Error(`Le nombre de places ne peut pas être inférieur aux places déjà prises (${taken}).`);
   }
 
@@ -217,6 +226,7 @@ export async function saveTrip(input) {
     const used = new Set(bookings.map((booking) => idOf(booking.option)));
     const blocked = removed.find((row) => used.has(row._id));
     if (blocked) {
+      debugLog('catalog', 'refused: a booked price line cannot be removed', { optionId: blocked._id });
       throw new Error(`Une formule déjà réservée ne peut pas être retirée : « ${blocked.label} ».`);
     }
   }
@@ -225,13 +235,16 @@ export async function saveTrip(input) {
   if (existing) {
     await writeOptions(existing._id, clean.options, rowsById, removed);
     saved = await wixData.update(TRIPS, { ...existing, ...fields }, ADMIN);
+    debugLog('catalog', 'trip updated', { tripId: saved._id, published: Boolean(saved.published) });
   } else {
     // Hidden first: a trip without its prices must never be offered to customers.
     saved = await wixData.insert(TRIPS, { ...fields, published: false, placesBooked: 0 }, ADMIN);
+    debugLog('catalog', 'trip inserted (hidden for now)', { tripId: saved._id });
     try {
       await writeOptions(saved._id, clean.options, new Map(), []);
       if (fields.published) {
         saved = await wixData.update(TRIPS, { ...saved, published: true }, ADMIN);
+        debugLog('catalog', 'new trip made visible', { tripId: saved._id });
       }
     } catch (error) {
       console.error('[catalog] the price lines of a new trip could not be saved', (error && error.message) || error);
@@ -251,6 +264,7 @@ export async function deleteTrip(tripId) {
     wixData.query(BOOKINGS).eq('trip', row._id).count(ADMIN),
     wixData.query(WAITLIST).eq('trip', row._id).count(ADMIN).catch(() => 0)
   ]);
+  debugLog('catalog', 'delete asked', { tripId: row._id, bookings, waiting });
   if (bookings > 0 || waiting > 0) {
     throw new Error("Ce séjour a des inscriptions ou une liste d'attente : il ne peut pas être supprimé. Masquez-le plutôt.");
   }
@@ -259,6 +273,7 @@ export async function deleteTrip(tripId) {
     await wixData.remove(TRIP_OPTIONS, option._id, ADMIN);
   }
   await wixData.remove(TRIPS, row._id, ADMIN);
+  debugLog('catalog', 'trip deleted', { tripId: row._id, priceLinesRemoved: options.length });
   return { deleted: true, title: row.title || '' };
 }
 
@@ -300,6 +315,7 @@ export async function saveInsurance(input) {
   if (sameName) {
     throw new Error('Une autre assurance porte déjà ce nom.');
   }
+  debugLog('catalog', existing ? 'saving an insurance' : 'creating an insurance', { insuranceId: clean.id || 'new', type: clean.fields.type, active: clean.fields.active, pdfAddress: clean.infoPdf ? 'given' : 'none' });
   const infoPdf = toDocumentValue(clean.infoPdf, existing ? existing.infoPdf || '' : '');
   const next = Math.max(0, ...all.map((row) => Number(row.sortOrder) || 0)) + 1;
   const sortOrder = clean.sortOrder === null ? (existing ? Number(existing.sortOrder) || next : next) : clean.sortOrder;
@@ -311,6 +327,7 @@ export async function saveInsurance(input) {
     delete data.infoPdf;
   }
   const saved = existing ? await wixData.update(INSURANCES, data, ADMIN) : await wixData.insert(INSURANCES, data, ADMIN);
+  debugLog('catalog', 'insurance saved', { insuranceId: saved._id, sortOrder, hasPdf: Boolean(infoPdf) });
   return insuranceView(saved);
 }
 
@@ -321,5 +338,6 @@ export async function deleteInsurance(insuranceId) {
     throw new Error('Assurance introuvable.');
   }
   await wixData.remove(INSURANCES, row._id, ADMIN);
+  debugLog('catalog', 'insurance deleted', { insuranceId: row._id });
   return { deleted: true, name: row.name || '' };
 }

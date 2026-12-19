@@ -16,9 +16,11 @@ import { cancelBookingByAdmin, recordPayment } from 'backend/payments';
 import { ACTIVE_STATUSES, getPlacesLeft, withLivePlaces } from 'backend/places';
 import { getSettings, saveSettings } from 'backend/settings';
 import { notifyWaitlists } from 'backend/waitlistNotify';
+import { BUILD, traced } from 'backend/debugLog';
 import { BOOKINGS, PARTICIPANTS, PAYMENTS, TRIPS, WAITLIST, fetchAll, getRow } from 'backend/bookingData';
 import { deleteInsurance, deleteTrip, listInsurances, loadTripForEdit, saveInsurance, saveTrip } from 'backend/catalogStore';
 
+console.warn('[debug admin api] build', BUILD);
 console.warn(
   '[admin] the dashboard methods are open to anyone (test mode). Before publishing, replace Permissions.Anyone by Permissions.Admin in backend/admin.web.js.'
 );
@@ -119,7 +121,7 @@ async function tripsById() {
 // ---------------------------------------------------------------------------------------------
 
 /** The bookings table: newest first, optionally filtered by status, trip or a search text. */
-export const adminListBookings = webMethod(Permissions.Anyone, async (filters = {}) => {
+export const adminListBookings = webMethod(Permissions.Anyone, traced('adminListBookings', async (filters = {}) => {
   const [bookings, trips] = await Promise.all([
     fetchAll(() => {
       let query = wixData.query(BOOKINGS).descending('_createdDate');
@@ -143,10 +145,10 @@ export const adminListBookings = webMethod(Permissions.Anyone, async (filters = 
         )
     )
     .map((booking) => summary(booking, trips.get(idOf(booking.trip))));
-});
+}));
 
 /** One booking with all its participants (every detail) and the payments recorded so far. */
-export const adminGetBooking = webMethod(Permissions.Anyone, async (bookingId) => {
+export const adminGetBooking = webMethod(Permissions.Anyone, traced('adminGetBooking', async (bookingId) => {
   const booking = await getRow(BOOKINGS, bookingId);
   if (!booking) {
     throw new Error('Réservation introuvable.');
@@ -207,27 +209,27 @@ export const adminGetBooking = webMethod(Permissions.Anyone, async (bookingId) =
     })),
     methods: OFFLINE_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
   };
-});
+}));
 
 /** "Règlement reçu": Caroline saw the money arrive. */
-export const adminRecordPayment = webMethod(Permissions.Anyone, async (request = {}) =>
+export const adminRecordPayment = webMethod(Permissions.Anyone, traced('adminRecordPayment', async (request = {}) =>
   recordPayment({ bookingId: request.bookingId, amount: request.amount, method: request.method, note: request.note })
-);
+));
 
 /** Cancels a booking and gives its places back. */
-export const adminCancelBooking = webMethod(Permissions.Anyone, async (request = {}) => {
+export const adminCancelBooking = webMethod(Permissions.Anyone, traced('adminCancelBooking', async (request = {}) => {
   const result = await cancelBookingByAdmin({ bookingId: request.bookingId, reason: request.reason });
   // People waiting for this trip may now be told.
   await notifyWaitlists().catch((error) => console.error('[admin] waitlist notice failed', (error && error.message) || error));
   return result;
-});
+}));
 
 // ---------------------------------------------------------------------------------------------
 // Trips and waiting list
 // ---------------------------------------------------------------------------------------------
 
 /** Every trip with its places, how many bookings wait / paid a deposit / paid, and its waiting list. */
-export const adminListTrips = webMethod(Permissions.Anyone, async () => {
+export const adminListTrips = webMethod(Permissions.Anyone, traced('adminListTrips', async () => {
   const [trips, bookings, waiting] = await Promise.all([
     fetchAll(() => wixData.query(TRIPS).ascending('startDate')),
     fetchAll(() => wixData.query(BOOKINGS).hasSome('status', ACTIVE_STATUSES)),
@@ -257,10 +259,10 @@ export const adminListTrips = webMethod(Permissions.Anyone, async () => {
       waitlistNotified: waitingRows.filter((row) => row.notifiedAt).length
     };
   });
-});
+}));
 
 /** The people waiting for a place, oldest first (all trips, or one). */
-export const adminListWaitlist = webMethod(Permissions.Anyone, async (tripId) => {
+export const adminListWaitlist = webMethod(Permissions.Anyone, traced('adminListWaitlist', async (tripId) => {
   const [rows, trips] = await Promise.all([
     fetchAll(() => {
       const query = wixData.query(WAITLIST).ascending('_createdDate');
@@ -282,29 +284,29 @@ export const adminListWaitlist = webMethod(Permissions.Anyone, async (tripId) =>
       notifiedAt: momentOf(row.notifiedAt)
     };
   });
-});
+}));
 
 // ---------------------------------------------------------------------------------------------
 // Trips and insurances: add, change, hide, delete (rules in backend/catalogStore.js)
 // ---------------------------------------------------------------------------------------------
 
 /** One trip for the edit form (a blank one without an id), with its price lines and the usual choices. */
-export const adminGetTrip = webMethod(Permissions.Anyone, async (tripId) => loadTripForEdit(tripId));
+export const adminGetTrip = webMethod(Permissions.Anyone, traced('adminGetTrip', async (tripId) => loadTripForEdit(tripId)));
 
 /** Creates a trip (no _id) or changes it. Answers with the trip as saved. */
-export const adminSaveTrip = webMethod(Permissions.Anyone, async (trip) => saveTrip(trip));
+export const adminSaveTrip = webMethod(Permissions.Anyone, traced('adminSaveTrip', async (trip) => saveTrip(trip)));
 
 /** Deletes a trip that nobody booked and nobody waits for. */
-export const adminDeleteTrip = webMethod(Permissions.Anyone, async (tripId) => deleteTrip(tripId));
+export const adminDeleteTrip = webMethod(Permissions.Anyone, traced('adminDeleteTrip', async (tripId) => deleteTrip(tripId)));
 
 /** Every insurance, offered or not. */
-export const adminListInsurances = webMethod(Permissions.Anyone, async () => listInsurances());
+export const adminListInsurances = webMethod(Permissions.Anyone, traced('adminListInsurances', async () => listInsurances()));
 
 /** Creates an insurance (no _id) or changes it. */
-export const adminSaveInsurance = webMethod(Permissions.Anyone, async (insurance) => saveInsurance(insurance));
+export const adminSaveInsurance = webMethod(Permissions.Anyone, traced('adminSaveInsurance', async (insurance) => saveInsurance(insurance)));
 
 /** Removes an insurance (past bookings keep their own copy of its name and amount). */
-export const adminDeleteInsurance = webMethod(Permissions.Anyone, async (insuranceId) => deleteInsurance(insuranceId));
+export const adminDeleteInsurance = webMethod(Permissions.Anyone, traced('adminDeleteInsurance', async (insuranceId) => deleteInsurance(insuranceId)));
 
 // ---------------------------------------------------------------------------------------------
 // CSV exports
@@ -325,7 +327,7 @@ const INSURED_COLUMNS = [...PARTICIPANT_COLUMNS.slice(0, 4), 'Assurance', 'Monta
  * bookings that hold places) or "insured" (the people of the confirmed bookings that took an insurance,
  * the list sent to the insurer). tripId limits it to one trip.
  */
-export const adminExportCsv = webMethod(Permissions.Anyone, async (request = {}) => {
+export const adminExportCsv = webMethod(Permissions.Anyone, traced('adminExportCsv', async (request = {}) => {
   const kind = String(request.kind || '');
   if (!['bookings', 'participants', 'insured'].includes(kind)) {
     throw new Error('Export inconnu.');
@@ -388,7 +390,7 @@ export const adminExportCsv = webMethod(Permissions.Anyone, async (request = {})
     csv: toCsv(kind === 'insured' ? INSURED_COLUMNS : PARTICIPANT_COLUMNS, rows),
     count: rows.length
   };
-});
+}));
 
 // ---------------------------------------------------------------------------------------------
 // Settings
@@ -408,7 +410,7 @@ function settingsForScreen(settings) {
   };
 }
 
-export const adminGetSettings = webMethod(Permissions.Anyone, async () => settingsForScreen(await getSettings()));
+export const adminGetSettings = webMethod(Permissions.Anyone, traced('adminGetSettings', async () => settingsForScreen(await getSettings())));
 
 function wholeNumber(value, label, min, max) {
   const number = Number(value);
@@ -419,7 +421,7 @@ function wholeNumber(value, label, min, max) {
 }
 
 /** Saves what Caroline changed in "Paramètres". Every value is checked here, whatever the screen sent. */
-export const adminSaveSettings = webMethod(Permissions.Anyone, async (values = {}) => {
+export const adminSaveSettings = webMethod(Permissions.Anyone, traced('adminSaveSettings', async (values = {}) => {
   const changes = {};
   const deposit = Number(values.depositPercent);
   if (!(deposit >= 1 && deposit <= 100)) {
@@ -447,4 +449,4 @@ export const adminSaveSettings = webMethod(Permissions.Anyone, async (values = {
     changes[key] = text;
   });
   return settingsForScreen(await saveSettings(changes));
-});
+}));
